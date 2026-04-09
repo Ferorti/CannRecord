@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block titulo %}Ambiente — {{ zona_nombre }} — BioSeed{% endblock %}
+
+{% block contenido %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-green-400">Ambiente</h1>
+  <p class="text-sm text-gray-500 mt-1">{{ zona_nombre }}</p>
+</div>
+
+<div class="flex flex-col gap-6">
+
+  <!-- ── SECCIÓN 1: Tarjetas de última lectura ── -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+
+    <!-- Temperatura -->
+    {% set temp = ultima_lectura.get('temperatura_c') %}
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <p class="text-xs text-gray-500 uppercase tracking-wide">Temperatura</p>
+      <p class="text-3xl font-bold text-red-400 mt-2">
+        {{ temp.valor if temp else '—' }}<span class="text-lg font-normal text-gray-500 ml-1">°C</span>
+      </p>
+      {% if temp %}
+      <p class="text-xs text-gray-600 mt-2">{{ temp.timestamp[:16].replace('T', ' ') }}</p>
+      {% endif %}
+    </div>
+
+    <!-- Humedad relativa -->
+    {% set hr = ultima_lectura.get('hr_pct') %}
+    <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
+      <p class="text-xs text-gray-500 uppercase tracking-wide">Humedad Relativa</p>
+      <p class="text-3xl font-bold text-blue-400 mt-2">
+        {{ hr.valor if hr else '—' }}<span class="text-lg font-normal text-gray-500 ml-1">%</span>
+      </p>
+      {% if hr %}
+      <p class="text-xs text-gray-600 mt-2">{{ hr.timestamp[:16].replace('T', ' ') }}</p>
+      {% endif %}
+    </div>
+
+    <!-- VPD -->
+    {% set vpd = ultima_lectura.get('vpd_kpa') %}
+    {% if vpd %}
+      {% set vpd_ok = vpd.valor >= 0.8 and vpd.valor <= 1.4 %}
+    {% else %}
+      {% set vpd_ok = false %}
+    {% endif %}
+    <div class="bg-gray-900 border {% if vpd and vpd_ok %}border-gray-800{% else %}border-yellow-800{% endif %} rounded-lg p-4">
+      <p class="text-xs text-gray-500 uppercase tracking-wide">VPD</p>
+      <p class="text-3xl font-bold {% if vpd and vpd_ok %}text-green-400{% else %}text-yellow-400{% endif %} mt-2">
+        {{ vpd.valor if vpd else '—' }}<span class="text-lg font-normal text-gray-500 ml-1">kPa</span>
+      </p>
+      <p class="text-xs mt-2 {% if vpd and vpd_ok %}text-green-700{% else %}text-yellow-700{% endif %}">
+        {% if vpd %}
+          {% if vpd_ok %}en rango óptimo{% else %}fuera de rango (0.8–1.4){% endif %}
+        {% endif %}
+      </p>
+    </div>
+
+    <!-- CO₂ -->
+    {% set co2 = ultima_lectura.get('co2_ppm') %}
+    {% set co2_alto = co2 and co2.valor > 1500 %}
+    <div class="bg-gray-900 border {% if co2_alto %}border-yellow-800{% else %}border-gray-800{% endif %} rounded-lg p-4">
+      <p class="text-xs text-gray-500 uppercase tracking-wide">CO₂</p>
+      <p class="text-3xl font-bold {% if co2_alto %}text-yellow-400{% else %}text-violet-400{% endif %} mt-2">
+        {{ co2.valor | int if co2 else '—' }}<span class="text-lg font-normal text-gray-500 ml-1">ppm</span>
+      </p>
+      {% if co2_alto %}
+      <p class="text-xs text-yellow-700 mt-2">por encima de 1500 ppm</p>
+      {% elif co2 %}
+      <p class="text-xs text-gray-600 mt-2">{{ co2.timestamp[:16].replace('T', ' ') }}</p>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <!-- ── SECCIÓN 2: Temperatura y Humedad ── -->
+  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+    <div class="px-5 py-3 border-b border-gray-800">
+      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Temperatura y Humedad Relativa</h2>
+    </div>
+    <div class="p-5">
+      <div class="overflow-x-auto">
+        <div class="h-64 min-w-[600px] relative">
+          <canvas id="grafico-temp-hr"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── SECCIÓN 3: VPD ── -->
+  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+    <div class="px-5 py-3 border-b border-gray-800 flex flex-wrap items-baseline gap-3">
+      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">VPD — Déficit de Presión de Vapor</h2>
+      <span class="text-xs text-gray-600">rango óptimo: 0.8 – 1.4 kPa</span>
+    </div>
+    <div class="p-5">
+      <div class="overflow-x-auto">
+        <div class="h-64 min-w-[600px] relative">
+          <canvas id="grafico-vpd"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── SECCIÓN 4: CO₂ ── -->
+  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+    <div class="px-5 py-3 border-b border-gray-800">
+      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">CO₂</h2>
+    </div>
+    <div class="p-5">
+      <div class="overflow-x-auto">
+        <div class="h-64 min-w-[600px] relative">
+          <canvas id="grafico-co2"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── SECCIÓN 5: Dispositivos ── -->
+  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+    <div class="px-5 py-3 border-b border-gray-800">
+      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Dispositivos en zona</h2>
+    </div>
+    {% if dispositivos %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-gray-500 border-b border-gray-800">
+            <th class="text-left px-5 py-2.5">Tipo</th>
+            <th class="text-left px-5 py-2.5">Modelo</th>
+            <th class="text-left px-5 py-2.5 hidden sm:table-cell">N° de serie</th>
+            <th class="text-left px-5 py-2.5 hidden md:table-cell">Última calibración</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-800">
+          {% for d in dispositivos %}
+          <tr class="hover:bg-gray-800/40 transition-colors">
+            <td class="px-5 py-3 text-gray-400 capitalize">{{ d.tipo | replace('_', ' + ') }}</td>
+            <td class="px-5 py-3 text-gray-200 font-mono text-xs">{{ d.modelo }}</td>
+            <td class="px-5 py-3 text-gray-500 font-mono text-xs hidden sm:table-cell">{{ d.numero_serie or '—' }}</td>
+            <td class="px-5 py-3 text-gray-500 text-xs hidden md:table-cell">{{ d.fecha_calibracion or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="px-5 py-4 text-sm text-gray-500">Sin dispositivos registrados.</p>
+    {% endif %}
+  </section>
+
+</div><!-- fin flex col -->
+
+<!-- ── Scripts Chart.js ── -->
+<script>
+  const datosTempHr = {{ datos_temp_hr | safe }};
+  const datosVpd    = {{ datos_vpd | safe }};
+  const datosCo2    = {{ datos_co2 | safe }};
+
+  const escalaBase = {
+    ticks: { color: '#6b7280', font: { size: 10 }, maxTicksLimit: 8 },
+    grid:  { color: '#1f2937' },
+  };
+
+  const ejeX = {
+    ...escalaBase,
+    ticks: {
+      ...escalaBase.ticks,
+      maxRotation: 45,
+      maxTicksLimit: 12,
+    },
+  };
+
+  // Gráfico 1 — Temperatura + HR (eje Y doble)
+  new Chart(document.getElementById('grafico-temp-hr'), {
+    type: 'line',
+    data: datosTempHr,
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 14 } },
+      },
+      scales: {
+        x: ejeX,
+        y: {
+          ...escalaBase,
+          position: 'left',
+          title: { display: true, text: '°C', color: '#f87171', font: { size: 11 } },
+        },
+        y1: {
+          ...escalaBase,
+          position: 'right',
+          grid: { drawOnChartArea: false },
+          title: { display: true, text: '%', color: '#60a5fa', font: { size: 11 } },
+        },
+      },
+    },
+  });
+
+  // Gráfico 2 — VPD con líneas de referencia
+  new Chart(document.getElementById('grafico-vpd'), {
+    type: 'line',
+    data: datosVpd,
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 14 } },
+      },
+      scales: {
+        x: ejeX,
+        y: {
+          ...escalaBase,
+          beginAtZero: true,
+          title: { display: true, text: 'kPa', color: '#c084fc', font: { size: 11 } },
+        },
+      },
+    },
+  });
+
+  // Gráfico 3 — CO₂
+  new Chart(document.getElementById('grafico-co2'), {
+    type: 'line',
+    data: datosCo2,
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 14 } },
+      },
+      scales: {
+        x: ejeX,
+        y: {
+          ...escalaBase,
+          beginAtZero: false,
+          title: { display: true, text: 'ppm', color: '#a78bfa', font: { size: 11 } },
+        },
+      },
+    },
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block titulo %}Lotes — BioSeed{% endblock %}
+
+{% block contenido %}
+<h1 class="text-2xl font-bold text-green-400 mb-6">Lotes de cultivo</h1>
+
+<div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-xs text-gray-500 uppercase tracking-wide border-b border-gray-800">
+          <th class="text-left px-5 py-3">Lote</th>
+          <th class="text-left px-5 py-3 hidden md:table-cell">Cultivar</th>
+          <th class="text-left px-5 py-3 hidden lg:table-cell">Ciclo</th>
+          <th class="text-left px-5 py-3">Plantas</th>
+          <th class="text-left px-5 py-3">Cosecha</th>
+          <th class="text-left px-5 py-3">Estado</th>
+          <th class="px-5 py-3"></th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-800">
+        {% for l in lotes %}
+        <tr class="hover:bg-gray-800/50 transition-colors">
+
+          <td class="px-5 py-3">
+            <span class="text-gray-200 font-medium">{{ l.nombre }}</span>
+            <span class="block text-xs text-gray-500 md:hidden mt-0.5">{{ l.cultivar }}</span>
+          </td>
+
+          <td class="px-5 py-3 text-gray-400 hidden md:table-cell">{{ l.cultivar }}</td>
+
+          <td class="px-5 py-3 text-gray-500 text-xs hidden lg:table-cell">{{ l.ciclo_nombre }}</td>
+
+          <td class="px-5 py-3 text-gray-300 text-center">{{ l.cantidad_plantas }}</td>
+
+          <td class="px-5 py-3 text-gray-400 text-xs">
+            {% if l.fecha_cosecha_real %}
+              {{ l.fecha_cosecha_real }}
+            {% else %}
+              <span class="text-gray-600">{{ l.fecha_cosecha_planificada or '—' }}</span>
+            {% endif %}
+          </td>
+
+          <td class="px-5 py-3">
+            {% if l.fecha_cosecha_real %}
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-900 text-blue-300 border border-blue-700">cosechado</span>
+            {% elif l.lote_cosecha_id %}
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-yellow-900 text-yellow-300 border border-yellow-700">en proceso</span>
+            {% else %}
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-900 text-green-300 border border-green-700">en curso</span>
+            {% endif %}
+          </td>
+
+          <td class="px-5 py-3 text-right">
+            <a href="/lotes/{{ l.id }}/trazabilidad"
+               class="text-sm text-green-500 hover:text-green-300 transition-colors whitespace-nowrap">
+              Trazabilidad →
+            </a>
+          </td>
+
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

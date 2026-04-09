@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+
+{% block titulo %}Trazabilidad — {{ lote.nombre }} — BioSeed{% endblock %}
+
+{% block contenido %}
+
+<!-- Header -->
+<div class="mb-8">
+  <a href="/lotes" class="text-xs text-gray-500 hover:text-gray-300 transition-colors">← Lotes</a>
+  <h1 class="text-2xl font-bold text-white mt-2">{{ lote.nombre }}</h1>
+  <p class="text-gray-400 mt-1">{{ lote.cultivar }} · {{ lote.sitio }}</p>
+</div>
+
+<!-- Línea de tiempo vertical -->
+<div class="relative">
+
+  <!-- Línea vertical de fondo -->
+  <div class="absolute left-5 top-3 bottom-3 w-0.5 bg-gray-700" aria-hidden="true"></div>
+
+  <div class="flex flex-col gap-8">
+
+    <!-- ── NODO 1: Propagación ── -->
+    <div class="relative flex gap-5 items-start">
+      <div class="flex-none w-10 h-10 rounded-full bg-green-950 border-2 border-green-700 flex items-center justify-center text-green-400 font-bold text-sm z-10 shrink-0">P</div>
+      <div class="flex-1 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+        <div class="px-5 py-3 border-b border-gray-800 bg-gray-900">
+          <h2 class="text-sm font-semibold text-green-400 uppercase tracking-wide">Propagación</h2>
+        </div>
+        {% if fuente %}
+        <div class="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Tipo</span>
+            <p class="text-gray-200 mt-0.5 capitalize">{{ fuente.tipo | replace('_', ' ') }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Proveedor</span>
+            <p class="text-gray-200 mt-0.5">{{ fuente.proveedor or '—' }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Código de lote</span>
+            <p class="text-gray-200 font-mono text-xs mt-0.5">{{ fuente.codigo_lote or '—' }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Fecha adquisición</span>
+            <p class="text-gray-200 mt-0.5">{{ fuente.fecha_adquisicion or '—' }}</p>
+          </div>
+          {% if fuente.condiciones_almacen %}
+          <div class="sm:col-span-2">
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Condiciones de almacén</span>
+            <p class="text-gray-400 text-xs mt-0.5">{{ fuente.condiciones_almacen }}</p>
+          </div>
+          {% endif %}
+        </div>
+        {% else %}
+        <p class="px-5 py-4 text-sm text-gray-500">Sin información de propagación.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ── NODO 2: Ciclo de cultivo ── -->
+    <div class="relative flex gap-5 items-start">
+      <div class="flex-none w-10 h-10 rounded-full bg-green-950 border-2 border-green-700 flex items-center justify-center text-green-400 font-bold text-sm z-10 shrink-0">C</div>
+      <div class="flex-1 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+        <div class="px-5 py-3 border-b border-gray-800">
+          <h2 class="text-sm font-semibold text-green-400 uppercase tracking-wide">Ciclo de cultivo</h2>
+        </div>
+        <div class="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div class="sm:col-span-2">
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Nombre</span>
+            <p class="text-gray-200 mt-0.5">{{ lote.ciclo_nombre }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Inicio</span>
+            <p class="text-gray-200 mt-0.5">{{ lote.ciclo_fecha_inicio or '—' }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Fin</span>
+            <p class="text-gray-200 mt-0.5">{{ lote.ciclo_fecha_fin or '—' }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Estado</span>
+            <p class="mt-0.5">
+              {% if lote.ciclo_estado == 'activo' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-900 text-green-300 border border-green-700">activo</span>
+              {% elif lote.ciclo_estado == 'completado' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-900 text-blue-300 border border-blue-700">completado</span>
+              {% else %}
+                <span class="text-xs text-gray-400">{{ lote.ciclo_estado }}</span>
+              {% endif %}
+            </p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Sitio</span>
+            <p class="text-gray-200 mt-0.5">{{ lote.sitio }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── NODO 3: Lote y plantas ── -->
+    <div class="relative flex gap-5 items-start">
+      <div class="flex-none w-10 h-10 rounded-full bg-green-950 border-2 border-green-700 flex items-center justify-center text-green-400 font-bold text-sm z-10 shrink-0">L</div>
+      <div class="flex-1 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+        <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-green-400 uppercase tracking-wide">Lote</h2>
+          <span class="text-xs text-gray-500">{{ plantas | length }} plantas</span>
+        </div>
+        <div class="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm mb-2">
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Nombre</span>
+            <p class="text-gray-200 mt-0.5">{{ lote.nombre }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Cosecha planificada</span>
+            <p class="text-gray-200 mt-0.5">{{ lote.fecha_cosecha_planificada or '—' }}</p>
+          </div>
+          {% if lote.notas %}
+          <div class="sm:col-span-2">
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Notas</span>
+            <p class="text-gray-400 text-xs mt-0.5">{{ lote.notas }}</p>
+          </div>
+          {% endif %}
+        </div>
+        {% if plantas %}
+        <div class="border-t border-gray-800 overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-xs text-gray-500 border-b border-gray-800">
+                <th class="text-left px-5 py-2">Código tag</th>
+                <th class="text-left px-5 py-2">Zona</th>
+                <th class="text-left px-5 py-2">Estado</th>
+                <th class="text-left px-5 py-2 hidden sm:table-cell">Etapa</th>
+                <th class="text-left px-5 py-2 hidden md:table-cell">Ingreso</th>
+                <th class="text-left px-5 py-2 hidden md:table-cell">Egreso</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-800">
+              {% for p in plantas %}
+              <tr class="hover:bg-gray-800/40 transition-colors">
+                <td class="px-5 py-2.5 font-mono text-xs text-gray-200">{{ p.codigo_tag }}</td>
+                <td class="px-5 py-2.5 text-gray-400 text-xs">{{ p.zona }}</td>
+                <td class="px-5 py-2.5">
+                  {% if p.estado == 'activa' %}
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-900 text-green-300 border border-green-700">activa</span>
+                  {% elif p.estado == 'cosechada' %}
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-900 text-blue-300 border border-blue-700">cosechada</span>
+                  {% elif p.estado == 'descartada' %}
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-900 text-red-300 border border-red-700">descartada</span>
+                  {% else %}
+                    <span class="text-xs text-gray-500">{{ p.estado }}</span>
+                  {% endif %}
+                </td>
+                <td class="px-5 py-2.5 text-gray-500 text-xs hidden sm:table-cell capitalize">
+                  {{ p.etapa_fenologica | replace('_', ' ') if p.etapa_fenologica else '—' }}
+                </td>
+                <td class="px-5 py-2.5 text-gray-500 text-xs hidden md:table-cell">{{ p.fecha_ingreso or '—' }}</td>
+                <td class="px-5 py-2.5 text-gray-500 text-xs hidden md:table-cell">{{ p.fecha_egreso or '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ── NODO 4: Cosecha ── -->
+    <div class="relative flex gap-5 items-start">
+      <div class="flex-none w-10 h-10 rounded-full
+        {% if cosecha %}bg-green-950 border-green-700{% else %}bg-gray-800 border-gray-600{% endif %}
+        border-2 flex items-center justify-center
+        {% if cosecha %}text-green-400{% else %}text-gray-500{% endif %}
+        font-bold text-sm z-10 shrink-0">H</div>
+      <div class="flex-1 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+        <div class="px-5 py-3 border-b border-gray-800 flex items-center gap-3">
+          <h2 class="text-sm font-semibold {% if cosecha %}text-green-400{% else %}text-gray-500{% endif %} uppercase tracking-wide">Cosecha</h2>
+          {% if not cosecha %}
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-yellow-900 text-yellow-300 border border-yellow-700">pendiente</span>
+          {% endif %}
+        </div>
+        {% if cosecha %}
+        <div class="px-5 py-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Fecha</span>
+            <p class="text-gray-200 mt-0.5">{{ cosecha.fecha_cosecha }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Método</span>
+            <p class="text-gray-200 mt-0.5 capitalize">{{ cosecha.metodo_cosecha or '—' }}</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Peso fresco</span>
+            <p class="text-green-400 font-bold mt-0.5">{{ cosecha.peso_fresco_kg }} kg</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Peso seco</span>
+            <p class="text-green-400 font-bold mt-0.5">{{ cosecha.peso_seco_kg }} kg</p>
+          </div>
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Humedad</span>
+            <p class="text-gray-200 mt-0.5">{{ cosecha.humedad_pct }}%</p>
+          </div>
+          {% if cosecha.peso_trim_kg %}
+          <div>
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Peso trim</span>
+            <p class="text-gray-200 mt-0.5">{{ cosecha.peso_trim_kg }} kg</p>
+          </div>
+          {% endif %}
+          {% if cosecha.notas %}
+          <div class="col-span-2 sm:col-span-4">
+            <span class="text-xs text-gray-500 uppercase tracking-wide">Notas</span>
+            <p class="text-gray-400 text-xs mt-0.5">{{ cosecha.notas }}</p>
+          </div>
+          {% endif %}
+        </div>
+        {% else %}
+        <p class="px-5 py-4 text-sm text-gray-500">No hay registro de cosecha para este lote.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ── NODO 5: Laboratorio ── -->
+    <div class="relative flex gap-5 items-start">
+      <div class="flex-none w-10 h-10 rounded-full
+        {% if muestras %}bg-green-950 border-green-700{% else %}bg-gray-800 border-gray-600{% endif %}
+        border-2 flex items-center justify-center
+        {% if muestras %}text-green-400{% else %}text-gray-500{% endif %}
+        font-bold text-sm z-10 shrink-0">A</div>
+      <div class="flex-1 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+        <div class="px-5 py-3 border-b border-gray-800 flex items-center gap-3">
+          <h2 class="text-sm font-semibold {% if muestras %}text-green-400{% else %}text-gray-500{% endif %} uppercase tracking-wide">Análisis de laboratorio</h2>
+          {% if muestras %}
+          <span class="text-xs text-gray-500">{{ muestras | length }} muestra{{ 's' if muestras | length != 1 }}</span>
+          {% endif %}
+        </div>
+
+        {% if muestras %}
+          {% for entrada in muestras %}
+          <div class="{% if not loop.last %}border-b border-gray-800{% endif %}">
+            <!-- Encabezado de muestra -->
+            <div class="px-5 py-3 flex flex-wrap items-center gap-3 bg-gray-800/40">
+              <span class="font-mono text-xs text-gray-200">{{ entrada.muestra.codigo_laboratorio or entrada.muestra.id[:8] ~ '…' }}</span>
+              <span class="text-xs text-gray-500">{{ entrada.muestra.tipo_tejido }} · {{ entrada.muestra.fecha_recoleccion }}</span>
+              <!-- Badge estado muestra -->
+              {% if entrada.muestra.estado == 'analizada' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-900 text-green-300 border border-green-700">analizada</span>
+              {% elif entrada.muestra.estado == 'recibida' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-900 text-blue-300 border border-blue-700">recibida</span>
+              {% elif entrada.muestra.estado == 'enviada' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-yellow-900 text-yellow-300 border border-yellow-700">enviada</span>
+              {% else %}
+                <span class="text-xs text-gray-500">{{ entrada.muestra.estado }}</span>
+              {% endif %}
+              {% if entrada.resultado %}
+              <span class="text-xs text-gray-500 hidden sm:inline">{{ entrada.resultado.nombre_laboratorio }} · {{ entrada.resultado.fecha_analisis }}</span>
+              {% endif %}
+            </div>
+
+            <!-- Tabla de analitos (si está analizada) -->
+            {% if entrada.analitos %}
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="text-xs text-gray-600 border-b border-gray-800">
+                    <th class="text-left px-5 py-2">Analito</th>
+                    <th class="text-left px-5 py-2 hidden sm:table-cell">Categoría</th>
+                    <th class="text-right px-5 py-2">Valor</th>
+                    <th class="text-left px-5 py-2">Unidad</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-800/60">
+                  {% set canabinoides = entrada.analitos | selectattr('categoria_analito', 'equalto', 'canabinoide') | list %}
+                  {% set terpenos = entrada.analitos | selectattr('categoria_analito', 'equalto', 'terpeno') | list %}
+                  {% for item in canabinoides %}
+                  <tr class="hover:bg-gray-800/30 transition-colors">
+                    <td class="px-5 py-2 text-gray-200 font-medium">{{ item.nombre_analito }}</td>
+                    <td class="px-5 py-2 text-gray-500 text-xs hidden sm:table-cell">canabinoide</td>
+                    <td class="px-5 py-2 text-green-400 font-bold text-right">{{ item.valor }}</td>
+                    <td class="px-5 py-2 text-gray-500 text-xs">{{ item.unidad }}</td>
+                  </tr>
+                  {% endfor %}
+                  {% if terpenos %}
+                  <tr class="bg-gray-800/20">
+                    <td colspan="4" class="px-5 py-1.5 text-xs text-gray-600 uppercase tracking-wide">Terpenos</td>
+                  </tr>
+                  {% for item in terpenos %}
+                  <tr class="hover:bg-gray-800/30 transition-colors">
+                    <td class="px-5 py-2 text-gray-300">{{ item.nombre_analito }}</td>
+                    <td class="px-5 py-2 text-gray-500 text-xs hidden sm:table-cell">terpeno</td>
+                    <td class="px-5 py-2 text-gray-300 font-medium text-right">{{ item.valor }}</td>
+                    <td class="px-5 py-2 text-gray-500 text-xs">{{ item.unidad }}</td>
+                  </tr>
+                  {% endfor %}
+                  {% endif %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <p class="px-5 py-3 text-xs text-gray-500">
+              {% if entrada.resultado %}Resultado recibido, sin ítems cargados.{% else %}Sin resultados aún.{% endif %}
+            </p>
+            {% endif %}
+          </div>
+          {% endfor %}
+
+        {% elif cosecha %}
+          <p class="px-5 py-4 text-sm text-gray-500">Sin muestras registradas para este lote de cosecha.</p>
+        {% else %}
+          <p class="px-5 py-4 text-sm text-gray-500">Disponible después de la cosecha.</p>
+        {% endif %}
+      </div>
+    </div>
+
+  </div><!-- fin timeline -->
+</div>
+{% endblock %}

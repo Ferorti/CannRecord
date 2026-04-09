@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ cultivar.nombre_canonico }} — BioSeed{% endblock %}
+
+{% block contenido %}
+
+<!-- Header -->
+<div class="mb-8">
+  <a href="/cultivares" class="text-xs text-gray-500 hover:text-gray-300 transition-colors">← Cultivares</a>
+  <h1 class="text-2xl font-bold text-white mt-2">{{ cultivar.nombre_canonico }}</h1>
+  {% if cultivar.nombre_criador %}
+  <p class="text-gray-400 mt-1">{{ cultivar.nombre_criador }}</p>
+  {% endif %}
+  {% if cultivar.notas %}
+  <p class="text-sm text-gray-500 mt-3 max-w-2xl leading-relaxed">{{ cultivar.notas }}</p>
+  {% endif %}
+</div>
+
+<div class="flex flex-col gap-6">
+
+  <!-- Quimiotipos -->
+  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+    <div class="px-5 py-3 border-b border-gray-800">
+      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Quimiotipos</h2>
+    </div>
+    {% if quimiotipos %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-gray-500 border-b border-gray-800">
+            <th class="text-left px-5 py-2.5">Tipo</th>
+            <th class="text-left px-5 py-2.5">THC %</th>
+            <th class="text-left px-5 py-2.5">CBD %</th>
+            <th class="text-left px-5 py-2.5 hidden md:table-cell">Notas</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-800">
+          {% for q in quimiotipos %}
+          <tr class="hover:bg-gray-800/50 transition-colors">
+            <td class="px-5 py-3">
+              {% if q.quimiotipo == 'tipo_iii' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-900 text-green-300 border border-green-700">Tipo III — CBD</span>
+              {% elif q.quimiotipo == 'tipo_ii' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-yellow-900 text-yellow-300 border border-yellow-700">Tipo II — Mixto</span>
+              {% elif q.quimiotipo == 'tipo_i' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-900 text-red-300 border border-red-700">Tipo I — THC</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-gray-300">
+              {% if q.thc_pct_min is not none and q.thc_pct_max is not none %}
+                {{ q.thc_pct_min }}% – {{ q.thc_pct_max }}%
+              {% else %}
+                <span class="text-gray-600">—</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-gray-300">
+              {% if q.cbd_pct_min is not none and q.cbd_pct_max is not none %}
+                {{ q.cbd_pct_min }}% – {{ q.cbd_pct_max }}%
+              {% else %}
+                <span class="text-gray-600">—</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-gray-500 text-xs hidden md:table-cell">
+              {{ q.notas or '—' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="px-5 py-4 text-sm text-gray-500">Sin quimiotipos registrados.</p>
+    {% endif %}
+  </section>
+
+  <!-- Aliases -->
+  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+    <div class="px-5 py-3 border-b border-gray-800">
+      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Aliases</h2>
+    </div>
+    {% if aliases %}
+    <ul class="divide-y divide-gray-800">
+      {% for a in aliases %}
+      <li class="px-5 py-3 flex items-center justify-between">
+        <span class="text-gray-200">{{ a.alias }}</span>
+        <span class="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded">{{ a.fuente }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="px-5 py-4 text-sm text-gray-500">Sin aliases registrados.</p>
+    {% endif %}
+  </section>
+
+  <!-- Plantas -->
+  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+    <div class="px-5 py-3 border-b border-gray-800 flex items-center justify-between">
+      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Plantas</h2>
+      <span class="text-xs text-gray-500">{{ plantas | length }} registradas</span>
+    </div>
+    {% if plantas %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-xs text-gray-500 border-b border-gray-800">
+            <th class="text-left px-5 py-2.5">Código tag</th>
+            <th class="text-left px-5 py-2.5">Zona</th>
+            <th class="text-left px-5 py-2.5">Estado</th>
+            <th class="text-left px-5 py-2.5 hidden md:table-cell">Etapa fenológica</th>
+            <th class="text-left px-5 py-2.5 hidden md:table-cell">Plantación</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-800">
+          {% for p in plantas %}
+          <tr class="hover:bg-gray-800/50 transition-colors">
+            <td class="px-5 py-3 font-mono text-xs text-gray-200">{{ p.codigo_tag }}</td>
+            <td class="px-5 py-3 text-gray-400">{{ p.zona }}</td>
+            <td class="px-5 py-3">
+              {% if p.estado == 'activa' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-green-900 text-green-300 border border-green-700">activa</span>
+              {% elif p.estado == 'cosechada' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-900 text-blue-300 border border-blue-700">cosechada</span>
+              {% elif p.estado == 'descartada' %}
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-red-900 text-red-300 border border-red-700">descartada</span>
+              {% else %}
+                <span class="text-xs text-gray-500">{{ p.estado }}</span>
+              {% endif %}
+            </td>
+            <td class="px-5 py-3 text-gray-500 text-xs hidden md:table-cell capitalize">
+              {{ p.etapa_fenologica | replace('_', ' ') if p.etapa_fenologica else '—' }}
+            </td>
+            <td class="px-5 py-3 text-gray-500 text-xs hidden md:table-cell">
+              {{ p.fecha_plantacion or '—' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="px-5 py-4 text-sm text-gray-500">Sin plantas registradas.</p>
+    {% endif %}
+  </section>
+
+</div>
+{% endblock %}
