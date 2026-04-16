@@ -36,15 +36,18 @@ En una etapa posterior se rediseñará de forma más robusta.
 
 ```
 canndapp/
-├── cannabis_demo.db         # Base SQLite con datos cargados (incluye módulo genómico)
+├── cannabis_demo.db         # Base SQLite con datos cargados (incluye genómico + semillas)
 ├── schema.sql               # Esquema base
 ├── schema_genomico.sql      # Esquema tablas genómicas (CREATE TABLE IF NOT EXISTS)
+├── schema_fenotipos_regulatorio.sql  # Esquema fenotipos y regulatorio
+├── schema_semillas.sql      # Esquema módulo semillas (lote_semilla, movimiento_semilla, evento_germinacion, vista stock_semilla)
 ├── seed_data.py             # Script que pobló la base (referencia)
 ├── seed_genomica.py         # Script que pobló las tablas genómicas (SAR1053)
+├── seed_semillas.py         # Script que pobló los lotes de semilla (4 lotes Canndico SRL)
 ├── ESTADO_APP.md            # Este archivo
 └── cannabis_app/
     ├── main.py              # Instancia FastAPI, monta routers, ruta /
-    ├── base_datos.py        # get_db() + inicializar_schemas() (genómico + fenotipos/regulatorio)
+    ├── base_datos.py        # get_db() + inicializar_schemas() (genómico + fenotipos/regulatorio + semillas)
     ├── modelos/
     │   ├── cultivar.py
     │   ├── lote.py
@@ -52,12 +55,13 @@ canndapp/
     │   └── ambiente.py
     ├── routers/
     │   ├── cultivares.py    # /variedades/*
-    │   ├── lotes.py         # /trazabilidad/*
+    │   ├── lotes.py         # /trazabilidad/*  (incluye /semillas/{id})
     │   ├── laboratorio.py   # /perfiles-metabolicos/*
     │   ├── ambiente.py      # /ambiente/*
     │   ├── genomica.py      # /genetica-varietal/*
     │   ├── fenotipos.py     # /fenotipos/*
-    │   └── reportes.py      # /reportes/* (PDF con reportlab)
+    │   ├── reportes.py      # /reportes/* (PDF con reportlab)
+    │   └── registro.py      # /registro-operativo/*
     ├── templates/
     │   ├── base.html        # Layout con sidebar (incluye link Genómica)
     │   ├── inicio.html      # Dashboard
@@ -65,8 +69,11 @@ canndapp/
     │   │   ├── lista.html
     │   │   └── detalle.html
     │   ├── lotes/
-    │   │   ├── lista.html         # /trazabilidad/ — pestañas Cultivo / Cosecha / Regulatorio
-    │   │   └── trazabilidad.html  # /trazabilidad/{id}/trazabilidad + sección Hitos al pie
+    │   │   ├── lista.html         # /trazabilidad/ — pestañas Semillas / Cultivo / Cosecha
+    │   │   ├── trazabilidad.html  # /trazabilidad/{id}/trazabilidad + sección Hitos al pie
+    │   │   └── detalle_semilla.html  # /trazabilidad/semillas/{id} — detalle lote semilla
+    │   ├── registro/
+    │   │   └── lista.html         # /registros/ — pestañas Operaciones / Eventos regulatorios
     │   ├── fenotipos/
     │   │   ├── lista.html         # /fenotipos/ — tabla agrupada por variedad
     │   │   └── detalle.html       # /fenotipos/{planta_id} — tabs por categoría + resumen
@@ -481,7 +488,7 @@ Muestra un resumen ejecutivo del estado actual del sistema:
 ### GET `/variedades/` — Lista de variedades
 **Estado:** implementado.
 
-Cards en grid `md:grid-cols-2`, una por cultivar. Cada card es `flex items-stretch overflow-hidden`: contenido con `p-5 flex-1` a la izquierda + placeholder de imagen a la derecha (`w-24 md:w-36`, `self-stretch`, fondo `gray-800`, `border-l`, `rounded-r-lg`, iniciales de 2 letras centradas con `flex items-center justify-center`). El placeholder ocupa toda la altura de la card. Ordenadas por `total_plantas DESC`. Muestra:
+Cards en grid `md:grid-cols-2`, una por cultivar. Cada card es `flex items-stretch overflow-hidden`: contenido con `p-5 flex-1` a la izquierda + imagen real a la derecha (`w-24 md:w-36`, `self-stretch`, `border-l`, `rounded-r-xl overflow-hidden`, `object-cover object-center`). Imagen resuelta desde dict Jinja2 `imagenes` en el template (C1-QCBD→qcbd.png, Deep Mandarine→deep_manadarine.png, Jagg Kush→jagg_kush.jpeg, Purple Kush→purple_kush.png, Aromito→aromito.png, resto→generic.png). Archivos en `static/img/`. Ordenadas por `total_plantas DESC`. Muestra:
 - Nombre canónico y criador
 - Badges por quimiotipo con color semántico
 - Plantas activas / total
@@ -531,7 +538,12 @@ Genera PDF en memoria con reportlab y devuelve como `StreamingResponse` con `Con
 ### GET `/trazabilidad/` — Lista de lotes (Trazabilidad)
 **Estado:** implementado con pestañas Alpine.js.
 
-Tres pestañas internas:
+**Tres pestañas** (orden: Semillas → Cultivo → Cosecha). Pestaña por defecto: Semillas. La pestaña Regulatorio fue movida a `/registro/`.
+
+**Pestaña "Semillas"** — tabla de lotes de semilla. Columnas: variedad (row click → detalle), código lote (hidden md), organización (hidden lg), stock inicial, stock actual (green-400 si > 0, red-400 si ≤ 0), fecha vencimiento est. (hidden md), estado (badge), eventos germinación (hidden lg).
+Badge de estado: activo=verde, agotado/vencido=rojo, cuarentena=amarillo.
+Query: subqueries correlacionadas para `stock_actual` y `eventos_germinacion` (evita multiplicación de filas por doble JOIN en movimiento_semilla).
+Router pasa `lotes_semilla` al template.
 
 **Pestaña "Cultivo"** — tabla de lotes de cultivo. Columnas: nombre lote, organización (hidden lg), sitio (hidden md), variedad (hidden md), plantas, fecha cosecha planificada, fecha cosecha real, estado, link a detalle.
 Badge de estado: `fecha_cosecha_real IS NULL` → "en curso" (verde); `lote_cosecha_id NOT NULL` → "en proceso" (amarillo); cosechado → azul.
@@ -540,10 +552,45 @@ Query: JOIN a `sitio` y `organizacion` para traer `s.nombre AS sitio` y `o.nombr
 **Pestaña "Cosecha"** — tabla de lotes de cosecha. Sin link a detalle. Columnas: variedad, organización (hidden lg), sitio (hidden md), lote, fecha cosecha, peso fresco kg, peso seco kg, humedad % (hidden md), método (hidden lg).
 Query: JOIN completo `lote_cosecha → lote_cultivo → ciclo_cultivo → sitio → organizacion`, JOIN `ciclo_cultivo → cultivar`.
 
-**Pestaña "Regulatorio"** — tabla de hitos regulatorios. Columnas: fecha, tipo de hito, resultado (badge: aprobado=verde, pendiente=amarillo, rechazado=rojo, observado=naranja), organismo (hidden md), expediente (hidden lg), ciclo/lote (hidden lg), descripción truncada a 80 chars con `title` para tooltip nativo.
-Query: JOIN completo con `ciclo_cultivo`, `lote_cultivo`, `sitio`, `organizacion`.
+El router pasa `lotes_cultivo`, `lotes_cosecha` y `lotes_semilla` al template. Las pestañas usan `x-show` + `style="display:none"` en las inactivas para evitar flash.
 
-El router pasa `lotes_cultivo`, `lotes_cosecha` y `hitos` al template. Las pestañas usan `x-show` + `style="display:none"` en las inactivas para evitar flash.
+### GET `/registros/` — Registros unificados
+**Estado:** implementado con pestañas Alpine.js.
+
+**Dos pestañas** (orden: Operaciones → Eventos regulatorios). Pestaña por defecto: Operaciones. URL: `/registros/`.
+
+**Pestaña "Operaciones"** — log cronológico unificado de todos los eventos del sistema. 6 fuentes combinadas con UNION ALL, ordenadas por fecha DESC:
+- **Siembra** (movimiento_semilla tipo=siembra) — badge verde
+- **Cosecha** (lote_cosecha) — badge green-950/green-600
+- **Resultado laboratorio** (resultado_laboratorio) — badge azul
+- **Tratamiento** (evento_tratamiento con lote_cultivo_id) — badge gris
+- **Nuevo lote** (lote_cultivo, usando creado_en) — badge amarillo/yellow-500
+- **Compra semillas** (movimiento_semilla tipo=descarte) — badge rojo
+
+Columnas: fecha (dd/mm/aaaa — formateada en Python), tipo (badge), descripción (truncada 80 chars), organización (hidden md), hash SHA-256 (12 primeros chars, font-mono, hidden lg), Verificar (link a `https://bfa.ar/sello` con ícono de escudo, hidden lg).
+Nota al pie: "Los hashes SHA-256 de estos registros pueden verificarse en BFA · Blockchain Federal Argentina".
+Total en demo: 75 registros.
+
+**Pestaña "Eventos regulatorios"** — hitos regulatorios agrupados por ciclo. Acordeón Alpine.js con `x-collapse` (primer grupo abierto). Columnas: fecha, tipo de evento (variable `h.tipo_hito` en template — replace('_',' ') + capitalize), organismo (hidden md), expediente (hidden lg), lote (hidden lg), resultado (badge), hash 12 chars (hidden lg), verificar BFA (hidden lg). Contador de acordeón: "N evento/s". Estado vacío: "Sin eventos regulatorios registrados."
+Grupos en demo: 2 ciclos ("Canndico INTA — Ciclo Q3/Q4 2024" con 13 hitos, "Canndico INTA — Ciclo Q1/Q2 2025" con 2 hitos).
+Misma nota al pie sobre BFA.
+
+**Técnico:** `_fmt_fecha()` en `registro.py` convierte 'YYYY-MM-DD...' → 'dd/mm/aaaa'. `por_ciclo` es un `dict` construido en Python (insertion-order, Python 3.7+) agrupando por `COALESCE(cc.nombre, 'Sin ciclo')`.
+
+### GET `/trazabilidad/semillas/{id}` — Detalle de lote de semilla
+**Estado:** implementado.
+
+`{id}` es UUID (TEXT). Devuelve 404 si no existe. Secciones:
+
+- **Header:** código lote, badge de estado, variedad, organización, stock actual destacado (green si > 0, red si ≤ 0).
+- **4 tarjetas de resumen:** stock inicial, stock actual, fecha adquisición, fecha vencimiento estimada.
+- **Card de condiciones de almacén:** descripción, temperatura objetivo, HR objetivo, proveedor.
+- **Tabla "Historial de movimientos":** fecha, tipo (badge: siembra=verde, descarte=rojo, ajuste=amarillo, transferencia/ingreso=azul), cantidad (+verde/-rojo), lote cultivo vinculado (hidden md), usuario (hidden lg), motivo truncado a 70 chars. Row click en filas de tipo `siembra` → `/trazabilidad/{lote_cultivo_id}/trazabilidad`.
+- **Acordeón "Eventos de germinación"** (abierto por defecto, `x-collapse`): fecha siembra, fecha evaluación (hidden md), sembradas, germinadas, descartadas (hidden md), días germinación (hidden md), tasa real % (verde si ≥ 85%, rojo si < 85%), lote cultivo (link, hidden lg).
+
+**Datos cargados:** 4 lotes de Canndico SRL (C1-QCBD, Deep Mandarine, Jagg Kush, Original Amnesia). Cada lote tiene 3 movimientos (1 descarte + 2 siembras) y 2 eventos de germinación. Stock inicial 80–150, stock actual 56–119.
+
+**Umbral tasa germinación:** 85% (hardcoded). Todos los eventos demo están por debajo → muestran rojo, lo que ilustra la trazabilidad de lotes con bajo rendimiento.
 
 ### GET `/trazabilidad/{id}/trazabilidad` — Trazabilidad de lote
 **Estado:** implementado.
@@ -723,6 +770,30 @@ Cobertura por gen de interés agrocomercial. 19 genes (cannabinoides, terpenos, 
 
 ### resultado_similitud_genomica
 Similitud genética con variedades de referencia. 1 registro: BigE (Tipo II), similitud moderada.
+
+---
+
+---
+
+## Módulo semillas — Estructura de tablas
+
+Las 3 tablas y 1 vista del módulo semillas se inicializan automáticamente al arrancar (`inicializar_schemas()` en `base_datos.py`, que aplica `schema_semillas.sql`).
+
+### lote_semilla
+Lote de semillas certificado. 4 registros (uno por variedad de Canndico SRL).
+Campos clave: `cultivar_id`, `org_id`, `sitio_id`, `codigo_lote`, `stock_inicial`, `estado` (activo/agotado/vencido/cuarentena), `temperatura_almacen_c`, `humedad_almacen_pct`, `fecha_vencimiento_est`.
+
+### movimiento_semilla
+Transacciones de stock: ingreso, siembra, descarte, transferencia, ajuste. 12 registros.
+Campos clave: `lote_semilla_id`, `tipo`, `cantidad` (positivo para entradas, negativo para salidas), `lote_cultivo_id` (solo en tipo=siembra).
+Stock actual = `lote_semilla.stock_inicial + SUM(movimiento_semilla.cantidad)`.
+
+### evento_germinacion
+Resultado de una bandeja de germinación asociada a un movimiento de siembra. 8 registros.
+Campos clave: `movimiento_semilla_id`, `lote_cultivo_id`, `semillas_sembradas`, `semillas_germinadas`, `tasa_germinacion_real`.
+
+### Vista stock_semilla
+Vista SQLite (no materializada) que resume stock_actual por lote. Útil para consultas simples de inventario.
 
 ---
 

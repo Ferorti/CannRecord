@@ -5,10 +5,17 @@
 {% block contenido %}
 <h1 class="text-2xl font-bold text-green-400 mb-6">Variedades</h1>
 
+{% set imagenes = {
+  'C1-QCBD':        'qcbd.png',
+  'Deep Mandarine': 'deep_manadarine.png',
+  'Jagg Kush':      'jagg_kush.jpeg',
+  'Purple Kush':    'purple_kush.png',
+  'Aromito':        'aromito.png',
+} %}
+
 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
   {% for c in cultivares %}
-  {% set palabras = c.nombre_canonico.split() %}
-  {% set iniciales = (palabras[0][0] + (palabras[1][0] if palabras|length > 1 else '')) | upper %}
+  {% set img_file = imagenes.get(c.nombre_canonico, 'generic.png') %}
   <div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden flex items-stretch gap-0">
 
     <!-- Contenido -->
@@ -57,10 +64,12 @@
 
     </div>
 
-    <!-- Placeholder imagen -->
+    <!-- Imagen variedad -->
     <a href="/variedades/{{ c.id }}"
-       class="flex-none w-24 md:w-36 self-stretch bg-gray-800 hover:bg-gray-700 border-l border-gray-700 rounded-r-lg flex items-center justify-center transition-colors">
-      <span class="text-2xl font-bold text-gray-500 tracking-wide select-none">{{ iniciales }}</span>
+       class="flex-none w-24 md:w-36 self-stretch border-l border-gray-700 rounded-r-xl overflow-hidden block">
+      <img src="/static/img/{{ img_file }}"
+           alt="{{ c.nombre_canonico }}"
+           class="w-full h-full object-cover object-center block">
     </a>
 
   </div>

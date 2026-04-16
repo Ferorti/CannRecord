@@ -54,24 +54,32 @@ def lista_lotes(request: Request):
             ORDER BY lc.fecha_cosecha DESC
         """).fetchall()
 
-        hitos = db.execute("""
-            SELECT hr.id, hr.tipo_hito, hr.fecha_hito, hr.organismo,
-                   hr.numero_expediente, hr.resultado, hr.descripcion,
-                   cc.nombre AS ciclo_nombre,
-                   lcu.nombre AS lote_nombre,
-                   o.nombre AS org_nombre
-            FROM hito_regulatorio hr
-            LEFT JOIN ciclo_cultivo cc ON cc.id  = hr.ciclo_cultivo_id
-            LEFT JOIN lote_cultivo lcu ON lcu.id = hr.lote_cultivo_id
-            LEFT JOIN sitio s          ON s.id   = cc.sitio_id
-            LEFT JOIN organizacion o   ON o.id   = s.org_id
-            ORDER BY hr.fecha_hito DESC
+        lotes_semilla = db.execute("""
+            SELECT ls.id, ls.codigo_lote, ls.fecha_adquisicion,
+                   ls.stock_inicial, ls.fecha_vencimiento_est, ls.estado,
+                   c.nombre_canonico AS variedad,
+                   o.nombre AS organizacion,
+                   ls.stock_inicial + COALESCE((
+                       SELECT SUM(cantidad)
+                       FROM movimiento_semilla
+                       WHERE lote_semilla_id = ls.id
+                   ), 0) AS stock_actual,
+                   (
+                       SELECT COUNT(*)
+                       FROM evento_germinacion eg
+                       JOIN movimiento_semilla ms ON ms.id = eg.movimiento_semilla_id
+                       WHERE ms.lote_semilla_id = ls.id
+                   ) AS eventos_germinacion
+            FROM lote_semilla ls
+            JOIN cultivar c ON c.id = ls.cultivar_id
+            JOIN organizacion o ON o.id = ls.org_id
+            ORDER BY c.nombre_canonico
         """).fetchall()
 
     return templates.TemplateResponse(request, "lotes/lista.html", {
         "lotes_cultivo": lotes_cultivo,
         "lotes_cosecha": lotes_cosecha,
-        "hitos": hitos,
+        "lotes_semilla": lotes_semilla,
     })
 
 
@@ -214,4 +222,61 @@ def trazabilidad_lote(request: Request, lote_id: str):
         "plantas_con_lab": plantas_con_lab,
         "plantas_con_genomica": plantas_con_genomica,
         "hitos_lote": hitos_lote,
+    })
+
+
+@router.get("/semillas/{semilla_id}")
+def detalle_semilla(request: Request, semilla_id: str):
+    with get_db() as db:
+        lote = db.execute("""
+            SELECT ls.*, c.nombre_canonico AS variedad, o.nombre AS org_nombre
+            FROM lote_semilla ls
+            JOIN cultivar c ON c.id = ls.cultivar_id
+            JOIN organizacion o ON o.id = ls.org_id
+            WHERE ls.id = ?
+        """, (semilla_id,)).fetchone()
+
+        if lote is None:
+            raise HTTPException(status_code=404, detail="Lote de semilla no encontrado")
+
+        stock_row = db.execute("""
+            SELECT ls.stock_inicial + COALESCE(SUM(m.cantidad), 0) AS stock_actual
+            FROM lote_semilla ls
+            LEFT JOIN movimiento_semilla m ON m.lote_semilla_id = ls.id
+            WHERE ls.id = ?
+            GROUP BY ls.id
+        """, (semilla_id,)).fetchone()
+        stock_actual = stock_row["stock_actual"] if stock_row else lote["stock_inicial"]
+
+        movimientos = db.execute("""
+            SELECT m.id, m.fecha, m.tipo, m.cantidad, m.motivo, m.notas,
+                   m.lote_cultivo_id,
+                   u.nombre AS usuario_nombre,
+                   lc.nombre AS lote_cultivo_nombre
+            FROM movimiento_semilla m
+            LEFT JOIN usuario u ON u.id = m.usuario_id
+            LEFT JOIN lote_cultivo lc ON lc.id = m.lote_cultivo_id
+            WHERE m.lote_semilla_id = ?
+            ORDER BY m.fecha ASC
+        """, (semilla_id,)).fetchall()
+
+        germinaciones = db.execute("""
+            SELECT eg.fecha_siembra, eg.fecha_evaluacion,
+                   eg.semillas_sembradas, eg.semillas_germinadas,
+                   eg.semillas_descartadas, eg.dias_germinacion,
+                   eg.tasa_germinacion_real, eg.notas,
+                   lc.id AS lote_cultivo_id,
+                   lc.nombre AS lote_cultivo_nombre
+            FROM evento_germinacion eg
+            JOIN lote_cultivo lc ON lc.id = eg.lote_cultivo_id
+            JOIN movimiento_semilla m ON m.id = eg.movimiento_semilla_id
+            WHERE m.lote_semilla_id = ?
+            ORDER BY eg.fecha_siembra ASC
+        """, (semilla_id,)).fetchall()
+
+    return templates.TemplateResponse(request, "lotes/detalle_semilla.html", {
+        "lote": lote,
+        "stock_actual": stock_actual,
+        "movimientos": movimientos,
+        "germinaciones": germinaciones,
     })

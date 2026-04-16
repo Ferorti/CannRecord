@@ -7,6 +7,7 @@ DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "cannabis_dem
 _SCHEMAS = [
     os.path.join(os.path.dirname(os.path.dirname(__file__)), "schema_genomico.sql"),
     os.path.join(os.path.dirname(os.path.dirname(__file__)), "schema_fenotipos_regulatorio.sql"),
+    os.path.join(os.path.dirname(os.path.dirname(__file__)), "schema_semillas.sql"),
 ]
 
 
