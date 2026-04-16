@@ -1,5 +1,5 @@
 # Base de datos
-*.db
+#*.db
 *.sqlite
 
 # Python

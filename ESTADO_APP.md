@@ -1,4 +1,4 @@
-# Estado actual de BioSeed — Cannabis Demo App
+# Estado actual de Cannabis Demo App
 
 > Documento de referencia para onboarding de IAs colaboradoras.
 > Refleja el estado real del código y la base de datos al momento de su última actualización.
@@ -36,36 +36,49 @@ En una etapa posterior se rediseñará de forma más robusta.
 
 ```
 canndapp/
-├── cannabis_demo.db         # Base SQLite con datos fake ya cargados
-├── schema.sql               # Esquema completo
+├── cannabis_demo.db         # Base SQLite con datos cargados (incluye módulo genómico)
+├── schema.sql               # Esquema base
+├── schema_genomico.sql      # Esquema tablas genómicas (CREATE TABLE IF NOT EXISTS)
 ├── seed_data.py             # Script que pobló la base (referencia)
+├── seed_genomica.py         # Script que pobló las tablas genómicas (SAR1053)
 ├── ESTADO_APP.md            # Este archivo
 └── cannabis_app/
     ├── main.py              # Instancia FastAPI, monta routers, ruta /
-    ├── base_datos.py        # Conexión SQLite: get_db() con PRAGMA foreign_keys
+    ├── base_datos.py        # get_db() + inicializar_schemas() (genómico + fenotipos/regulatorio)
     ├── modelos/
-    │   ├── cultivar.py      # Schemas Pydantic (vacíos por ahora)
+    │   ├── cultivar.py
     │   ├── lote.py
     │   ├── laboratorio.py
     │   └── ambiente.py
     ├── routers/
-    │   ├── cultivares.py    # /cultivares/*
-    │   ├── lotes.py         # /lotes/*
-    │   ├── laboratorio.py   # /laboratorio/*
-    │   └── ambiente.py      # /ambiente/*
+    │   ├── cultivares.py    # /variedades/*
+    │   ├── lotes.py         # /trazabilidad/*
+    │   ├── laboratorio.py   # /perfiles-metabolicos/*
+    │   ├── ambiente.py      # /ambiente/*
+    │   ├── genomica.py      # /genetica-varietal/*
+    │   ├── fenotipos.py     # /fenotipos/*
+    │   └── reportes.py      # /reportes/* (PDF con reportlab)
     ├── templates/
-    │   ├── base.html        # Layout principal: navbar + bloque contenido
-    │   ├── inicio.html      # Dashboard — IMPLEMENTADO
+    │   ├── base.html        # Layout con sidebar (incluye link Genómica)
+    │   ├── inicio.html      # Dashboard
     │   ├── cultivares/
-    │   │   ├── lista.html   # Placeholder
-    │   │   └── detalle.html # Placeholder
+    │   │   ├── lista.html
+    │   │   └── detalle.html
     │   ├── lotes/
-    │   │   ├── lista.html   # Placeholder
-    │   │   └── trazabilidad.html # Placeholder
+    │   │   ├── lista.html         # /trazabilidad/ — pestañas Cultivo / Cosecha / Regulatorio
+    │   │   └── trazabilidad.html  # /trazabilidad/{id}/trazabilidad + sección Hitos al pie
+    │   ├── fenotipos/
+    │   │   ├── lista.html         # /fenotipos/ — tabla agrupada por variedad
+    │   │   └── detalle.html       # /fenotipos/{planta_id} — tabs por categoría + resumen
+    │   └── reportes/
+    │       └── lista.html         # /reportes/ — índice con botones de descarga PDF
     │   ├── laboratorio/
-    │   │   └── perfil_analitico.html # Placeholder
-    │   └── ambiente/
-    │       └── dashboard.html # Placeholder
+    │   │   └── perfil_analitico.html
+    │   ├── ambiente/
+    │   │   └── dashboard.html
+    │   └── genomica/
+    │       ├── lista.html   # /genetica-varietal/ — tabla de análisis
+    │       └── detalle.html # /genetica-varietal/{muestra_id} — detalle SAR1053
     └── static/              # Vacío — todo via CDN
 ```
 
@@ -77,7 +90,12 @@ La DB usa UUIDs como TEXT para todas las PKs, excepto `lectura_ambiental` que us
 Fechas como TEXT ISO 8601. JSON como TEXT serializado. Booleanos como INTEGER 0/1.
 
 ### organizacion
-Organización propietaria de los datos. Hay 1 en el demo.
+Organización propietaria de los datos. Hay 3 en el demo.
+
+**Organizaciones del demo:**
+- `BioSeed Argentina SRL` — Santa Fe, plan profesional
+- `Canndico SRL` — Santa Fe, plan profesional (organización principal del demo)
+- `Kannapedia` — reemplaza a CannSA en la DB actualizada. Aromito y Jagg Kush bajo esta org.
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -85,7 +103,7 @@ Organización propietaria de los datos. Hay 1 en el demo.
 | nombre | TEXT NOT NULL | |
 | pais | TEXT | |
 | region | TEXT | |
-| plan | TEXT NOT NULL | ej. `demo` |
+| plan | TEXT NOT NULL | ej. `profesional` |
 | creado_en | TEXT NOT NULL | ISO 8601 |
 
 ### usuario
@@ -111,7 +129,12 @@ Tabla de unión usuario ↔ organización con rol.
 | ingreso_en | TEXT NOT NULL | |
 
 ### sitio
-Establecimiento físico. Hay 1 en el demo.
+Establecimiento físico. Hay 3 en el demo.
+
+**Sitios del demo:**
+- `Instalación Oliveros` — BioSeed Argentina SRL, indoor, Ruta Nacional 11 km 353, Oliveros, Santa Fe
+- `Estación Experimental Agropecuaria INTA Oliveros` — Canndico SRL, outdoor, Oliveros, Santa Fe
+- `Parque Industrial Independencia — Pergamino` — Kannapedia, outdoor, Ruta Provincial 32 km 18, Pergamino, Buenos Aires
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -143,20 +166,53 @@ Jerarquía física del sitio: sala → sector → banco. 11 zonas en el demo.
 - Bancos: 5 bancos distribuidos en sectores
 
 ### cultivar
-Variedad genética de cannabis. 2 cultivares en el demo.
+Variedad genética de cannabis. 8 cultivares en el demo (2 originales + 6 nuevos con datos reales).
 
 | Columna | Tipo | Notas |
 |---|---|---|
 | id | TEXT PK | |
 | org_id | TEXT NOT NULL | FK → organizacion |
-| nombre_canonico | TEXT NOT NULL | ej. `Pampa CBD`, `Norte Kush` |
-| nombre_criador | TEXT | ej. `BioSeed Argentina` |
+| nombre_canonico | TEXT NOT NULL | |
+| nombre_criador | TEXT | |
 | url_criador | TEXT | |
 | notas | TEXT | |
 | creado_en | TEXT NOT NULL | |
+| extra | TEXT | **JSON serializado** con ficha técnica completa (ver detalle abajo) |
+
+**Columna `extra` (JSON serializado — deserializar con `json.loads()`):**
+Presente en los 6 cultivares nuevos; `NULL` en Norte Kush y Pampa CBD.
+Campos disponibles dentro del JSON:
+
+| Campo | Tipo JSON | Descripción |
+|---|---|---|
+| `descripcion` | string | Descripción general de la variedad |
+| `dominancia` | string | Ej. `"indica 80% sativa 20%"` |
+| `deriva` | string | Genética/cruzamientos de origen |
+| `efecto` | string | Efectos del consumo |
+| `aroma` | array de strings | Lista de descriptores aromáticos |
+| `floracion_dias` | number | Días de floración |
+| `rendimiento` | string | Descripción del rendimiento |
+| `usos_terapeuticos` | array de strings | Usos terapéuticos listados |
+| `uso_medicinal` | array de strings | Condiciones médicas aplicables |
+| `anotaciones` | array de strings | Notas agronómicas (resistencias, etc.) |
+| `siembra` | string | Condiciones óptimas de siembra |
+| `recoleccion` | string | Guía de recolección |
+
+**Cultivares del demo:**
+
+| Nombre | Criador | Org | Quimiotipo | extra |
+|---|---|---|---|---|
+| Pampa CBD | BioSeed Argentina | BioSeed Argentina SRL | Tipo III + Tipo II | NULL |
+| Norte Kush | BioSeed Argentina | BioSeed Argentina SRL | Tipo I (×2) | NULL |
+| C1-QCBD | Canndico SRL | Canndico SRL | Tipo III | ✓ |
+| Deep Mandarine | Canndico SRL | Canndico SRL | Tipo II | ✓ |
+| Original Amnesia | Canndico SRL | Canndico SRL | Tipo I | ✓ |
+| Purple Kush | Canndico SRL | Canndico SRL | Tipo I | ✓ |
+| Aromito | Kannapedia | Kannapedia | Tipo III | ✓ |
+| Jagg Kush | Kannapedia | Kannapedia | Tipo I | ✓ |
 
 ### alias_cultivar
-Nombres alternativos de un cultivar. 4 registros.
+Nombres alternativos de un cultivar. 11 registros.
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -166,7 +222,7 @@ Nombres alternativos de un cultivar. 4 registros.
 | fuente | TEXT NOT NULL | |
 
 ### quimiotipo_cultivar
-Perfil químico esperado de un cultivar. 4 registros (2 por cultivar).
+Perfil químico esperado de un cultivar. 10 registros (1–2 por cultivar).
 
 | Columna | Tipo | Notas |
 |---|---|---|
@@ -418,54 +474,93 @@ Resultado de comparar dos perfiles genéticos. 2 comparaciones.
 **Estado:** implementado.
 
 Muestra un resumen ejecutivo del estado actual del sistema:
-- **4 tarjetas:** total cultivares, plantas activas, lotes totales, lotes cosechados
-- **Muestras por estado:** conteo agrupado por `enviada / recibida / analizada`
-- **Últimos 5 resultados de laboratorio:** tabla con código de muestra, laboratorio, fecha y estado con badge de color
-- **Temperatura por sala:** última lectura de `temperatura_c` por zona, con link a `/ambiente`
+- **4 tarjetas:** total variedades, plantas activas, lotes totales, lotes cosechados
+- **Sección destacada Canndico SRL:** métricas de plantas activas, lotes en curso y últimos resultados de lab
+- **Fila inferior `lg:grid-cols-2`:** "Últimos resultados de laboratorio" (izquierda) + "Temperatura por zona" (derecha). La card "Muestras por estado" fue eliminada.
 
-### GET `/cultivares/` — Lista de cultivares
+### GET `/variedades/` — Lista de variedades
 **Estado:** implementado.
 
-Cards, una por cultivar. Muestra:
+Cards en grid `md:grid-cols-2`, una por cultivar. Cada card es `flex items-stretch overflow-hidden`: contenido con `p-5 flex-1` a la izquierda + placeholder de imagen a la derecha (`w-24 md:w-36`, `self-stretch`, fondo `gray-800`, `border-l`, `rounded-r-lg`, iniciales de 2 letras centradas con `flex items-center justify-center`). El placeholder ocupa toda la altura de la card. Ordenadas por `total_plantas DESC`. Muestra:
 - Nombre canónico y criador
-- Badges por quimiotipo con color semántico: Tipo III/CBD → verde, Tipo II/Mixto → amarillo, Tipo I/THC → rojo
-- Plantas activas / total (con `COUNT(DISTINCT)` para evitar duplicados por múltiples `fuente_propagacion`)
-- Notas del cultivar
+- Badges por quimiotipo con color semántico
+- Plantas activas / total
+- Notas (truncadas con `line-clamp-2`)
 - Link a detalle
 
-Query: usa subqueries correlacionadas para contar plantas sin duplicados. Quimiotipos se obtienen en consulta separada y se indexan en Python por `cultivar_id`.
+Query: ordenada por `total_plantas DESC, nombre_canonico`. Quimiotipos en consulta separada, indexados por `cultivar_id` en Python.
 
-### GET `/cultivares/{id}` — Detalle de cultivar
+### GET `/variedades/{id}` — Detalle de variedad
+**Estado:** implementado con solapas Alpine.js.
+
+`{id}` es UUID (TEXT). Devuelve 404 si no existe. Sistema de **5 solapas** (`x-data="{ solapa: 'resumen' }"` en el template, Alpine.js v3):
+
+- **Resumen:** quimiotipos (tabla con badge coloreado, rango THC%/CBD%, notas) + aliases (lista con fuente en badge). Vista por defecto.
+- **Plantas:** tabla con código_tag, zona, estado (badge), etapa fenológica, fecha plantación. Join: `planta → fuente_propagacion → cultivar`.
+- **Lotes:** tabla con nombre, ciclo, fecha cosecha planificada, fecha cosecha real (o badge "en curso"), cantidad de plantas (COUNT DISTINCT), link a trazabilidad. Join: `ciclo_cultivo.cultivar_id = ?`.
+- **Laboratorio:** tabla con código de muestra, fecha análisis, laboratorio, método, THC (columna fija), CBD (columna fija), estado (badge). Union query: plantas vía `fuente_propagacion` + muestras vía `lote_cosecha → lote_cultivo → ciclo_cultivo`. THC/CBD buscados con LIKE en `item_resultado_laboratorio`.
+- **Genómica:** tabla con planta (código_tag), fecha análisis, secuenciador, quimiotipo inferido (badge), heterocigosidad %, total variantes, link a `/genomica/{muestra_id}`. Join: `analisis_genomico → muestra → planta → fuente_propagacion`, LEFT JOIN a `resultado_quimiotipo_genomico` y `resultado_diversidad`.
+
+Solapas en móvil: scroll horizontal (`overflow-x-auto` + `min-w-max`) para que entren en pantallas chicas.
+
+### GET `/fenotipos/` — Lista de plantas con fenotipos
 **Estado:** implementado.
 
-`{id}` es UUID (TEXT). Devuelve 404 si no existe. Secciones:
-- **Header:** nombre canónico, criador, notas
-- **Quimiotipos:** tabla con tipo (badge con color), rango THC%, rango CBD%, notas. Columnas notas y fenología ocultas en móvil.
-- **Aliases:** lista con alias y fuente (badge)
-- **Plantas:** tabla con código_tag, zona, estado (badge: activa/cosechada/descartada), etapa fenológica, fecha plantación. Ordenadas por estado luego código. Columnas extra ocultas en móvil.
+Acordeón por variedad. Solo muestra plantas con al menos una observación fenotípica. Cada grupo varietal es una sección desplegable Alpine.js (`x-data="{ abierto: true/false }"` + `x-collapse`): el primero abierto, el resto cerrados. Header del grupo: `bg-gray-800 hover:bg-gray-700`, barra verde lateral, nombre de variedad, conteo de plantas, flecha rotatoria. Filas de tabla con `onclick` row-click a `/fenotipos/{id}`. Columnas: código tag, zona (hidden md), estado (badge), total observaciones, última fecha (hidden lg).
+Router agrupa las filas por variedad en Python y pasa un dict `grupos = {variedad: [plantas]}` al template.
 
-Join para plantas: `planta → fuente_propagacion → cultivar` (join necesario porque planta no tiene FK directa a cultivar).
-
-### GET `/lotes/` — Lista de lotes
+### GET `/fenotipos/{planta_id}` — Detalle fenotípico de planta
 **Estado:** implementado.
 
-Tabla con todos los lotes. Columnas: nombre, cultivar (del ciclo asociado), ciclo, cantidad de plantas, fecha cosecha (real si existe, planificada si no), estado con badge (en curso / cosechado), link a trazabilidad.
-Badge de estado derivado de `fecha_cosecha_real`: NULL → "en curso" (verde), no NULL → "cosechado" (azul).
+Header con código tag, variedad, zona. 4 tarjetas de resumen (altura, rendimiento, días a floración, densidad de tricomas). 4 secciones desplegables Alpine.js (acordeón con `x-collapse`): Morfológica, Fenológica, Productiva, Sanitaria. Primera sección abierta por defecto, resto cerradas. Header de cada sección: `bg-gray-800 hover:bg-gray-700`, flecha chevron que rota 180° al abrir. Dentro de cada sección: tabla con rasgo, valor numérico (verde) o categórico, unidad, etapa fenológica, fecha. Las observaciones se agrupan en Python por categoría y se pasan como `por_categoria = {cat: [obs]}`.
 
-### GET `/lotes/{id}/trazabilidad` — Trazabilidad de lote
+**Plugin Alpine x-collapse:** cargado en `base.html` vía CDN (`@alpinejs/collapse@3`) antes del script principal de Alpine.
+
+### GET `/reportes/` — Índice de reportes
+**Estado:** implementado.
+
+Dos secciones:
+- **Reportes por variedad:** lista de todos los cultivares con botón "Descargar PDF" → `GET /reportes/variedad/{id}`
+- **Lotes cosechados:** lista de lotes con `fecha_cosecha_real IS NOT NULL` (botón "Próximamente" — descarga de lote no implementada aún)
+
+### GET `/reportes/variedad/{id}` — PDF de variedad
+**Estado:** implementado.
+
+Genera PDF en memoria con reportlab y devuelve como `StreamingResponse` con `Content-Disposition: attachment`. Secciones: header (CannRecord + nombre + org + fecha), perfil de quimiotipos (tabla), datos de cultivo (lotes), resultados analíticos (promedio por analito de todos los resultados del cultivar), observaciones fenotípicas (promedio por rasgo). Paleta: headers de tabla verde `#166534`, filas alternadas `#f9fafb`.
+
+### GET `/trazabilidad/` — Lista de lotes (Trazabilidad)
+**Estado:** implementado con pestañas Alpine.js.
+
+Tres pestañas internas:
+
+**Pestaña "Cultivo"** — tabla de lotes de cultivo. Columnas: nombre lote, organización (hidden lg), sitio (hidden md), variedad (hidden md), plantas, fecha cosecha planificada, fecha cosecha real, estado, link a detalle.
+Badge de estado: `fecha_cosecha_real IS NULL` → "en curso" (verde); `lote_cosecha_id NOT NULL` → "en proceso" (amarillo); cosechado → azul.
+Query: JOIN a `sitio` y `organizacion` para traer `s.nombre AS sitio` y `o.nombre AS organizacion`.
+
+**Pestaña "Cosecha"** — tabla de lotes de cosecha. Sin link a detalle. Columnas: variedad, organización (hidden lg), sitio (hidden md), lote, fecha cosecha, peso fresco kg, peso seco kg, humedad % (hidden md), método (hidden lg).
+Query: JOIN completo `lote_cosecha → lote_cultivo → ciclo_cultivo → sitio → organizacion`, JOIN `ciclo_cultivo → cultivar`.
+
+**Pestaña "Regulatorio"** — tabla de hitos regulatorios. Columnas: fecha, tipo de hito, resultado (badge: aprobado=verde, pendiente=amarillo, rechazado=rojo, observado=naranja), organismo (hidden md), expediente (hidden lg), ciclo/lote (hidden lg), descripción truncada a 80 chars con `title` para tooltip nativo.
+Query: JOIN completo con `ciclo_cultivo`, `lote_cultivo`, `sitio`, `organizacion`.
+
+El router pasa `lotes_cultivo`, `lotes_cosecha` y `hitos` al template. Las pestañas usan `x-show` + `style="display:none"` en las inactivas para evitar flash.
+
+### GET `/trazabilidad/{id}/trazabilidad` — Trazabilidad de lote
 **Estado:** implementado.
 
 `{id}` es UUID (TEXT). Devuelve 404 si no existe. Línea de tiempo vertical CSS-puro (sin JS) con 5 nodos:
 
-- **P — Propagación:** tipo, proveedor, código de lote, fecha adquisición, condiciones de almacén. Fuente = primera `fuente_propagacion` del cultivar del ciclo, ordenada por `fecha_adquisicion`.
+- **P — Propagación:** tipo, proveedor, código de lote, fecha adquisición, condiciones de almacén.
 - **C — Ciclo de cultivo:** nombre, fechas inicio/fin, estado (badge), sitio.
-- **L — Lote:** nombre, fecha cosecha planificada, notas. Tabla de plantas con código_tag, zona, estado (badge activa/cosechada/descartada), etapa fenológica, fechas ingreso/egreso.
+- **L — Lote:** nombre, fecha cosecha planificada, notas. Tabla de plantas con columnas: código_tag, zona, estado (badge), etapa fenológica, fechas ingreso/egreso, **Lab** (badge "Ver" si tiene resultado validado, "—" si no), **Genómica** (link a `/genomica/{muestra_id}` si tiene análisis, "—" si no). La query de plantas incluye `p.id` para lookup O(1) contra los sets `plantas_con_lab` y `plantas_con_genomica`.
 - **H — Cosecha:** fecha, método, peso fresco, peso seco, humedad, peso trim, notas. Si no existe: badge "pendiente".
-- **A — Análisis de laboratorio:** una sub-sección por muestra con código, tipo tejido, fecha, estado (badge). Si está analizada, tabla de analitos separada en cannabinoides y terpenos (nombre, valor, unidad). Si no hay cosecha: "Disponible después de la cosecha".
+- **A — Análisis de laboratorio:** una sub-sección por muestra con código, tipo tejido, fecha, estado (badge). Si está analizada, tabla de analitos separada en cannabinoides y terpenos.
 
-**Nota técnica:** la clave del dict de muestras se llama `analitos` (no `items`) para evitar colisión con el método `.items()` de dict Python en Jinja2.
+Al pie del timeline, sección adicional "Hitos regulatorios" — tabla con los hitos del lote o de su ciclo de cultivo. Solo se renderiza si `hitos_lote` tiene registros.
 
-### GET `/laboratorio/perfil` — Perfil analítico
+**Nota técnica:** `plantas_con_lab` es un `set` de `planta.id`. `plantas_con_genomica` es un `dict` `{planta.id: muestra.id}`. La clave del dict de muestras se llama `analitos` (no `items`) para evitar colisión con `.items()` en Jinja2.
+
+### GET `/perfiles-metabolicos/perfil` — Perfil metabólico
 **Estado:** implementado.
 
 Tres secciones:
@@ -480,7 +575,7 @@ Colores de gráfico: `#4ade80` (Lote A — Pampa CBD), `#60a5fa` (Lote A — Nor
 
 **Agregación:** función `_construir_datos_grafico()` en el router agrupa por `(lote_nombre, analito)`, promedia los valores de múltiples muestras y filtra por unidad. Retorna JSON listo para Chart.js.
 
-**Mobile:** gráficos dentro de `overflow-x-auto` + `min-w-[420px]` en el canvas wrapper para ser scrollables en pantallas pequeñas.
+**Layout de gráficos:** dos gráficos (cannabinoides y terpenos) en `grid grid-cols-1 lg:grid-cols-2 gap-6`. Canvas `h-72 relative` con `maintainAspectRatio: false`.
 
 ### GET `/ambiente/` — Dashboard ambiental
 **Estado:** implementado.
@@ -495,18 +590,49 @@ Cuatro secciones:
 - **Gráfico CO₂:** línea con fill (`#a78bfa`).
 - **Tabla de dispositivos:** modelo, tipo, número de serie, fecha de calibración. Columnas extra ocultas en móvil.
 
-**Técnico:** timestamps formateados a `'YYYY-MM-DD HH:MM'` en Python antes de serializar. Labels del eje X compartidos (temperatura sincronizada con las otras métricas). Todos los gráficos: `responsive: true`, `maintainAspectRatio: false`, `h-64 min-w-[600px]` para scroll horizontal en móvil.
+**Técnico:** timestamps formateados a `'YYYY-MM-DD HH:MM'` en Python antes de serializar. Labels del eje X compartidos (temperatura sincronizada con las otras métricas). Todos los gráficos: `responsive: true`, `maintainAspectRatio: false`, canvas `h-64 relative`. **Layout:** Temp+HR y CO₂ en `grid grid-cols-1 lg:grid-cols-2 gap-6`; VPD a ancho completo con `max-w-2xl mx-auto`.
 
 ---
 
 ## Diseño visual
 
+- **Nombre visible de la app:** "Canndico" / "CannRecord". Todos los `{% block titulo %}` usan `— Canndico`. El pie del sidebar muestra `CannRecord v0.1 · Beta`.
 - **Paleta:** fondo `gray-950`, cards `gray-900`, acentos `green-400` / `green-900`
 - **Tipografía:** sans-serif del sistema, monospace para códigos de muestra
-- **Layout:** navbar horizontal fija arriba + área de contenido centrada con `max-w-7xl`
+- **Layout:** sidebar fijo 220px a la izquierda + área de contenido con `max-w-7xl mx-auto` (centrada en pantallas > 1280px, `p-6` de padding)
 - **Responsive:** mobile-first, grid de 2 columnas en móvil / 4 en desktop para tarjetas
-- **Sin sidebar** (solo navbar con links a las 4 secciones principales)
 - **Sin librerías de componentes** — HTML + clases Tailwind directo
+- **Gráficos Chart.js:** `responsive: true`, `maintainAspectRatio: false` en todos. Alturas fijas via Tailwind (`h-72` en laboratorio, `h-64` en ambiente). Grid `grid-cols-1 lg:grid-cols-2 gap-6` para mostrar dos gráficos en paralelo en desktop.
+
+### Convenciones de color de badges de estado
+
+| Color | Uso | Clases Tailwind |
+|---|---|---|
+| **verde** (`green-900/300/700`) | Estado activo/positivo: `analizada`, `activa`, `aprobado`, `validado`, `en curso` | `bg-green-900 text-green-300 border border-green-700` |
+| **azul** (`blue-900/300/700`) | Estado finalizado neutro: `cosechada` (planta), `cosechado` (lote), `recibida` (muestra en trazabilidad) | `bg-blue-900 text-blue-300 border border-blue-700` |
+| **amarillo** (`yellow-900/300/700`) | Estado intermedio: `pendiente`, `preliminar`, `en proceso`, `enviada`, quimiotipo mixto | `bg-yellow-900 text-yellow-300 border border-yellow-700` |
+| **rojo** (`red-900/300/700`) | Estado negativo: `rechazado`, `descartada`, quimiotipo tipo_i | `bg-red-900 text-red-300 border border-red-700` |
+| **naranja** (`orange-900/300/700`) | Estado de atención: `observado` | `bg-orange-900 text-orange-300 border border-orange-700` |
+| **gris** (`gray-700/300/600`) | Estado sin semántica clara: `enviada` (muestra en perfil analítico) | `bg-gray-700 text-gray-300 border border-gray-600` |
+
+**Paleta de la app:** `gray-950` / `gray-900` / `green-400`. No se agrega ningún color de acento adicional.
+
+### Convención de navegación en tablas
+
+Las filas de tabla con destino de detalle usan `onclick` en el `<tr>`. No hay columna separada "Ver →":
+
+```html
+<tr class="hover:bg-gray-800 cursor-pointer transition-colors"
+    onclick="window.location.href='/ruta/{{ item.id }}'">
+  <td class="px-5 py-3 font-mono text-xs text-gray-200">{{ item.codigo }}</td>
+  ...
+</tr>
+```
+
+- El `<tr>` tiene `onclick`, `hover:bg-gray-800`, `cursor-pointer`
+- El identificador de la fila es texto plano (sin `<a>`)
+- Se aplica en: Trazabilidad (lotes), Fenotipos (código_tag), Genética varietal (muestra), Cultivares detalle > Lotes y Genómica
+- No aplica en tablas puramente informativas sin detalle asociado, ni en layouts de cards
 
 ---
 
@@ -522,27 +648,87 @@ Cuatro secciones:
 
 ## Datos del demo (resumen)
 
-| Entidad | Cantidad |
-|---|---|
-| Organizaciones | 1 |
-| Sitios | 1 |
-| Zonas | 11 (2 salas, 4 sectores, 5 bancos) |
-| Cultivares | 2 (Pampa CBD, Norte Kush) |
-| Plantas | 24 (10 activas, 14 cosechadas) |
-| Lotes de cultivo | 4 (2 cosechados) |
-| Lotes de cosecha | 2 |
-| Muestras | 11 |
-| Resultados de laboratorio | 4 |
-| Ítems de resultado (analitos) | 34 |
-| Lecturas ambientales | 400 |
-| Eventos de tratamiento | 20 |
-| Usuarios | 3 |
+| Entidad | Total | BioSeed | Canndico SRL | Kannapedia |
+|---|---|---|---|---|
+| Organizaciones | 3 | 1 | 1 | 1 |
+| Sitios | 3 | 1 (indoor) | 1 (outdoor) | 1 (outdoor) |
+| Zonas | 17 | 11 | 6 | 0 |
+| Cultivares | 8 | 2 | 4 | 2 |
+| Quimiotipos | 10 | — | — | — |
+| Aliases | 12 | — | — | — |
+| Fuentes de propagación | 7 | 2 | 4 | 1 |
+| Plantas | 80 | 24 (10 activas) | 56 (24 activas) | 0 |
+| Ciclos de cultivo | 4 | 2 | 2 | 0 |
+| Lotes de cultivo | 12 | 4 (2 cosechados) | 8 (4 cosechados) | 0 |
+| Lotes de cosecha | 6 | 2 | 4 | 0 |
+| Muestras | 17 | 11 | 6 | 0 |
+| Resultados de laboratorio | 10 | 4 | 6 | 0 |
+| Ítems de resultado (analitos) | 89 | — | — | — |
+| Dispositivos sensor | 3 | 2 | 1 | 0 |
+| Lecturas ambientales | 850 | 400 (Sala B) | 450 (Campo Norte) | 0 |
+| Eventos de tratamiento | 35 | — | — | — |
+| Usuarios | 5 | — | — | — |
+
+**Canndico SRL es la organización principal del demo.** Tiene los datos operativos más completos: 4 ciclos, 8 lotes, 56 plantas, 6 muestras todas analizadas, 89 analitos, 450 lecturas ambientales outdoor en la zona "Campo Norte" (métricas: temperatura_c, hr_pct, vpd_kpa — sin co2_ppm).
+
+**Zona ambiental de Canndico:** `Campo Norte` — outdoor, lecturas desde 2024-10-01 hasta 2024-11-19, intervalo ~2h. Sin CO₂ (sensor no instalado en campo).
+
+**Zona ambiental de BioSeed:** `Sala B — Floración` — indoor, 4 métricas (temperatura_c, hr_pct, vpd_kpa, co2_ppm), 400 lecturas.
+
+---
+
+### GET `/genetica-varietal/` — Lista de análisis de genética varietal
+**Estado:** implementado.
+
+Tabla con todos los análisis WGS/GBS registrados. Columnas: muestra (código laboratorio), planta (código_tag), variedad, fecha, tipo de análisis, cobertura promedio, quimiotipo inferido (badge coloreado), link al detalle.
+
+### GET `/genetica-varietal/{muestra_id}` — Detalle de análisis genético varietal (SAR1053)
+**Estado:** implementado.
+
+`{muestra_id}` es el UUID de la muestra vinculada. Devuelve 404 si no existe análisis para esa muestra. Secciones:
+
+- **Header:** variedad, planta, fecha análisis, secuenciador, genoma de referencia (referencia: `Jamaican Lion Mother GCA_012923435.1`), tipo de análisis.
+- **4 tarjetas de resumen:** sexo inferido (con Y-Ratio), quimiotipo inferido (con descripción), heterocigosidad %, cobertura promedio, total variantes con conteo de codificantes.
+- **Cobertura de genes:** tabla con nombre_gen, contig, posición, cobertura promedio, badge presente/ausente. THCAS en rojo (ausente), CBDAS/CBCAS en verde (presentes). Nota de interpretación del quimiotipo al pie.
+- **Variantes en genes de interés:** tabla agrupada por gen con posición, cambio nucleótido (HGVS), cambio proteína, tipo variante, badge de impacto (alto/moderado/bajo). 25 variantes en 8 genes.
+- **Similitud genética:** card con variedad de referencia (BigE), nivel de similitud (moderada), método y notas.
+- **Métricas de secuenciación:** grid con bases secuenciadas, cobertura promedio/mediana, contenido GC, genes analizados, genes sin cobertura, cobertura baja, variantes únicas %.
+
+**Datos cargados:** análisis SAR1053 (C1-QCBD, INTA Oliveros, WGS Illumina MiSeq, feb 2023). 19 genes de cobertura, 25 variantes en 8 genes (PKSA-3b, EMF1-2, PKSB-3, OAC-1, EMF2, ELF3, AAE1-3).
+
+---
+
+## Módulo genómico — Estructura de tablas
+
+Las 7 tablas genómicas se inicializan automáticamente al arrancar la app (`inicializar_schema_genomico()` en `base_datos.py`, llamada desde `main.py`).
+
+### analisis_genomico
+Metadatos del run de secuenciación. 1 registro (SAR1053).
+Referencia vía `muestra_id` → `muestra`. Los demás resultados referencian a esta tabla.
+
+### resultado_sexo
+Y-Ratio y sexo inferido. 1 registro. Método: cociente lecturas mapeadas a contigs del cromosoma Y / total lecturas.
+
+### resultado_quimiotipo_genomico
+Quimiotipo inferido por cobertura de genes sintetasas (THCAS/CBDAS/CBCAS). 1 registro. Tipo III para SAR1053.
+
+### resultado_diversidad
+Heterocigosidad, conteo total de variantes y desglose por tipo. 1 registro.
+
+### cobertura_gen
+Cobertura por gen de interés agrocomercial. 19 genes (cannabinoides, terpenos, florecimiento, PKS, patógenos, edestinas, AAE).
+
+### variante_gen_interes
+25 variantes en genes con impacto en caracterización agronómica. Campos HGVS: cambio nucleótido y proteína.
+
+### resultado_similitud_genomica
+Similitud genética con variedades de referencia. 1 registro: BigE (Tipo II), similitud moderada.
 
 ---
 
 ## Módulos fuera del alcance del demo actual
 
 Las siguientes tablas existen en la DB pero no tienen pantallas implementadas ni planificadas para el demo:
-- `panel_marcadores`, `perfil_marcadores`, `comparacion_identidad` — módulo de genómica/identidad varietal
+- `panel_marcadores`, `perfil_marcadores`, `comparacion_identidad` — módulo de identidad varietal por marcadores
 - `evento_tratamiento` — registro agronómico detallado
 - `membresia_organizacion` — gestión de roles/usuarios
