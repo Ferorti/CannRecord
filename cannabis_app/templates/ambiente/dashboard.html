@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block titulo %}Ambiente — {{ zona_nombre }} — BioSeed{% endblock %}
+{% block titulo %}Ambiente — {{ zona_nombre }} — Canndico{% endblock %}
 
 {% block contenido %}
 <div class="mb-6">
@@ -73,48 +73,49 @@
 
   </div>
 
-  <!-- ── SECCIÓN 2: Temperatura y Humedad ── -->
-  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-    <div class="px-5 py-3 border-b border-gray-800">
-      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Temperatura y Humedad Relativa</h2>
-    </div>
-    <div class="p-5">
-      <div class="overflow-x-auto">
-        <div class="h-64 min-w-[600px] relative">
+  <!-- ── SECCIONES 2 y 3: Temp+HR y CO₂ en grid ── -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+    <!-- Temperatura y Humedad -->
+    <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+      <div class="px-5 py-3 border-b border-gray-800">
+        <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Temperatura y Humedad Relativa</h2>
+      </div>
+      <div class="p-4">
+        <div class="h-64 relative">
           <canvas id="grafico-temp-hr"></canvas>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  <!-- ── SECCIÓN 3: VPD ── -->
-  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-    <div class="px-5 py-3 border-b border-gray-800 flex flex-wrap items-baseline gap-3">
-      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">VPD — Déficit de Presión de Vapor</h2>
-      <span class="text-xs text-gray-600">rango óptimo: 0.8 – 1.4 kPa</span>
-    </div>
-    <div class="p-5">
-      <div class="overflow-x-auto">
-        <div class="h-64 min-w-[600px] relative">
-          <canvas id="grafico-vpd"></canvas>
-        </div>
+    <!-- CO₂ -->
+    <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+      <div class="px-5 py-3 border-b border-gray-800">
+        <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">CO₂</h2>
       </div>
-    </div>
-  </section>
-
-  <!-- ── SECCIÓN 4: CO₂ ── -->
-  <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-    <div class="px-5 py-3 border-b border-gray-800">
-      <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">CO₂</h2>
-    </div>
-    <div class="p-5">
-      <div class="overflow-x-auto">
-        <div class="h-64 min-w-[600px] relative">
+      <div class="p-4">
+        <div class="h-64 relative">
           <canvas id="grafico-co2"></canvas>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
+
+  </div>
+
+  <!-- ── SECCIÓN 4: VPD — ancho completo centrado ── -->
+  <div class="max-w-2xl mx-auto w-full">
+    <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+      <div class="px-5 py-3 border-b border-gray-800 flex flex-wrap items-baseline gap-3">
+        <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">VPD — Déficit de Presión de Vapor</h2>
+        <span class="text-xs text-gray-600">rango óptimo: 0.8 – 1.4 kPa</span>
+      </div>
+      <div class="p-4">
+        <div class="h-64 relative">
+          <canvas id="grafico-vpd"></canvas>
+        </div>
+      </div>
+    </section>
+  </div>
 
   <!-- ── SECCIÓN 5: Dispositivos ── -->
   <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block titulo %}Genética varietal · Canndico BioData{% endblock %}
+
+{% block contenido %}
+<div class="max-w-5xl mx-auto">
+
+  <!-- Encabezado -->
+  <div class="flex items-center gap-3 mb-6">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+         stroke-width="1.5" stroke="currentColor" class="w-6 h-6 text-green-400 shrink-0">
+      <path stroke-linecap="round" stroke-linejoin="round"
+            d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15M14.25 3.104c.251.023.501.05.75.082M19.8 15a2.25 2.25 0 01.45 1.32V19.5a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 19.5v-3.18a2.25 2.25 0 01.45-1.32L5 14.5m14.8.5l-2.68-2.5M5 14.5l2.679-2.5m11.271.5H5.25" />
+    </svg>
+    <div>
+      <h1 class="text-xl font-semibold text-gray-100">Genética varietal</h1>
+      <p class="text-sm text-gray-500">Secuenciación WGS / módulo bioinformático</p>
+    </div>
+  </div>
+
+  <!-- Tabla de análisis -->
+  <div class="bg-gray-900 rounded-lg border border-gray-800 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="border-b border-gray-800 text-left text-xs text-gray-500 uppercase tracking-wider">
+            <th class="px-4 py-3">Muestra</th>
+            <th class="px-4 py-3">Planta</th>
+            <th class="px-4 py-3">Variedad</th>
+            <th class="px-4 py-3">Fecha</th>
+            <th class="px-4 py-3 hidden sm:table-cell">Tipo</th>
+            <th class="px-4 py-3 hidden md:table-cell">Cobertura</th>
+            <th class="px-4 py-3">Quimiotipo inferido</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-800">
+          {% for a in analisis %}
+          <tr class="hover:bg-gray-800 cursor-pointer transition-colors"
+              onclick="window.location.href='/genetica-varietal/{{ a.muestra_id if a.muestra_id else '' }}'">
+            <td class="px-4 py-3 font-mono text-xs text-gray-300">{{ a.codigo_laboratorio or '—' }}</td>
+            <td class="px-4 py-3 font-mono text-xs text-gray-400">{{ a.codigo_tag or '—' }}</td>
+            <td class="px-4 py-3 text-gray-200">{{ a.variedad or '—' }}</td>
+            <td class="px-4 py-3 text-gray-400">{{ a.fecha_analisis or '—' }}</td>
+            <td class="px-4 py-3 hidden sm:table-cell">
+              <span class="px-2 py-0.5 rounded text-xs bg-gray-800 text-gray-300 uppercase">
+                {{ a.tipo_analisis }}
+              </span>
+            </td>
+            <td class="px-4 py-3 hidden md:table-cell text-gray-400">
+              {{ "%.1f"|format(a.cobertura_promedio) if a.cobertura_promedio else '—' }}×
+            </td>
+            <td class="px-4 py-3">
+              {% if a.quimiotipo_inferido == 'tipo_iii' %}
+                <span class="px-2 py-0.5 rounded text-xs bg-green-900 text-green-300">Tipo III (CBD)</span>
+              {% elif a.quimiotipo_inferido == 'tipo_ii' %}
+                <span class="px-2 py-0.5 rounded text-xs bg-yellow-900 text-yellow-300">Tipo II (Mixto)</span>
+              {% elif a.quimiotipo_inferido == 'tipo_i' %}
+                <span class="px-2 py-0.5 rounded text-xs bg-red-900 text-red-300">Tipo I (THC)</span>
+              {% elif a.quimiotipo_inferido %}
+                <span class="px-2 py-0.5 rounded text-xs bg-gray-800 text-gray-400">{{ a.quimiotipo_inferido }}</span>
+              {% else %}
+                <span class="text-gray-600">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="px-4 py-8 text-center text-gray-600 text-sm">
+              No hay análisis genómicos registrados.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

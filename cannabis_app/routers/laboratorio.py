@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 from fastapi.templating import Jinja2Templates
 from base_datos import get_db
 
-router = APIRouter(prefix="/laboratorio", tags=["laboratorio"])
+router = APIRouter(prefix="/perfiles-metabolicos", tags=["perfiles-metabolicos"])
 templates = Jinja2Templates(directory="templates")
 
 # Colores fijos por nombre de lote para los gráficos

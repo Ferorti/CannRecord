@@ -1,60 +1,67 @@
 {% extends "base.html" %}
 
-{% block titulo %}Cultivares — BioSeed{% endblock %}
+{% block titulo %}Variedades — Canndico{% endblock %}
 
 {% block contenido %}
-<h1 class="text-2xl font-bold text-green-400 mb-6">Cultivares</h1>
+<h1 class="text-2xl font-bold text-green-400 mb-6">Variedades</h1>
 
 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
   {% for c in cultivares %}
-  <div class="bg-gray-900 border border-gray-800 rounded-lg p-5 flex flex-col gap-4">
+  {% set palabras = c.nombre_canonico.split() %}
+  {% set iniciales = (palabras[0][0] + (palabras[1][0] if palabras|length > 1 else '')) | upper %}
+  <div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden flex items-stretch gap-0">
 
-    <!-- Encabezado -->
-    <div>
-      <h2 class="text-lg font-bold text-white">{{ c.nombre_canonico }}</h2>
-      {% if c.nombre_criador %}
-      <p class="text-sm text-gray-400 mt-0.5">{{ c.nombre_criador }}</p>
-      {% endif %}
-    </div>
+    <!-- Contenido -->
+    <div class="flex flex-col gap-3 flex-1 min-w-0 p-5">
 
-    <!-- Badges de quimiotipos -->
-    {% set quimiotipos = quimiotipos_por_cultivar.get(c.id, []) %}
-    {% if quimiotipos %}
-    <div class="flex flex-wrap gap-2">
-      {% for q in quimiotipos %}
-        {% if q == 'tipo_iii' %}
-          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-green-900 text-green-300 border border-green-700">Tipo III — CBD</span>
-        {% elif q == 'tipo_ii' %}
-          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-yellow-900 text-yellow-300 border border-yellow-700">Tipo II — Mixto</span>
-        {% elif q == 'tipo_i' %}
-          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-900 text-red-300 border border-red-700">Tipo I — THC</span>
+      <!-- Encabezado -->
+      <div>
+        <a href="/variedades/{{ c.id }}" class="hover:text-green-400 transition-colors">
+          <h2 class="text-lg font-bold text-white leading-tight">{{ c.nombre_canonico }}</h2>
+        </a>
+        {% if c.nombre_criador %}
+        <p class="text-sm text-gray-400 mt-0.5">{{ c.nombre_criador }}</p>
         {% endif %}
-      {% endfor %}
-    </div>
-    {% endif %}
-
-    <!-- Plantas -->
-    <div class="flex items-center gap-3 text-sm">
-      <div class="flex items-center gap-1.5">
-        <span class="w-2 h-2 rounded-full bg-green-400 inline-block"></span>
-        <span class="text-gray-300"><span class="font-bold text-green-400">{{ c.plantas_activas }}</span> activas</span>
       </div>
-      <span class="text-gray-600">/</span>
-      <span class="text-gray-400">{{ c.total_plantas }} total</span>
+
+      <!-- Badges de quimiotipos -->
+      {% set quimiotipos = quimiotipos_por_cultivar.get(c.id, []) %}
+      {% if quimiotipos %}
+      <div class="flex flex-wrap gap-2">
+        {% for q in quimiotipos %}
+          {% if q == 'tipo_iii' %}
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-green-900 text-green-300 border border-green-700">Tipo III — CBD</span>
+          {% elif q == 'tipo_ii' %}
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-yellow-900 text-yellow-300 border border-yellow-700">Tipo II — Mixto</span>
+          {% elif q == 'tipo_i' %}
+            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-red-900 text-red-300 border border-red-700">Tipo I — THC</span>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      <!-- Plantas -->
+      <div class="flex items-center gap-3 text-sm">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-green-400 inline-block"></span>
+          <span class="text-gray-300"><span class="font-bold text-green-400">{{ c.plantas_activas }}</span> activas</span>
+        </div>
+        <span class="text-gray-600">/</span>
+        <span class="text-gray-400">{{ c.total_plantas }} total</span>
+      </div>
+
+      <!-- Notas -->
+      {% if c.notas %}
+      <p class="text-xs text-gray-500 leading-relaxed line-clamp-2">{{ c.notas }}</p>
+      {% endif %}
+
     </div>
 
-    <!-- Notas -->
-    {% if c.notas %}
-    <p class="text-xs text-gray-500 leading-relaxed">{{ c.notas }}</p>
-    {% endif %}
-
-    <!-- Link detalle -->
-    <div class="mt-auto pt-2 border-t border-gray-800">
-      <a href="/cultivares/{{ c.id }}"
-         class="text-sm text-green-500 hover:text-green-300 transition-colors">
-        Ver detalle →
-      </a>
-    </div>
+    <!-- Placeholder imagen -->
+    <a href="/variedades/{{ c.id }}"
+       class="flex-none w-24 md:w-36 self-stretch bg-gray-800 hover:bg-gray-700 border-l border-gray-700 rounded-r-lg flex items-center justify-center transition-colors">
+      <span class="text-2xl font-bold text-gray-500 tracking-wide select-none">{{ iniciales }}</span>
+    </a>
 
   </div>
   {% endfor %}

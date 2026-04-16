@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 
-{% block titulo %}Perfil Analítico — BioSeed{% endblock %}
+{% block titulo %}Perfil metabólico — Canndico{% endblock %}
 
 {% block contenido %}
-<h1 class="text-2xl font-bold text-green-400 mb-2">Perfil Analítico</h1>
+<h1 class="text-2xl font-bold text-green-400 mb-2">Perfil metabólico</h1>
 <p class="text-sm text-gray-500 mb-8">
   Resultados de laboratorio por lote cosechado —
   {% for l in lotes %}<span class="text-gray-400">{{ l.nombre }}</span>{% if not loop.last %}, {% endif %}{% endfor %}
@@ -60,60 +60,73 @@
     </div>
   </section>
 
-  <!-- ── SECCIÓN 2: Perfil de cannabinoides (gráfico) ── -->
+  <!-- ── SECCIÓN 2: Cannabinoides ── -->
   <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-    <div class="px-5 py-3 border-b border-gray-800 flex flex-wrap items-baseline gap-3">
+    <div class="px-5 py-3 border-b border-gray-800">
       <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Perfil de Cannabinoides</h2>
-      <span class="text-xs text-gray-600">valores en %m/m — promedio por lote</span>
     </div>
-    <div class="p-5">
-      <div class="overflow-x-auto">
-        <div class="min-w-[420px]">
-          <canvas id="grafico-cannabinoides" height="280"></canvas>
+    <div class="p-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- por analito (barras verticales) -->
+      <div>
+        <p class="text-xs text-gray-600 mb-2">por analito · hue = lote</p>
+        <div class="h-72 relative">
+          <canvas id="grafico-cannabinoides"></canvas>
         </div>
       </div>
-    </div>
-
-    <!-- Tabla complementaria: analitos en mg/g (THCA, CBDA) -->
-    {% if tabla_mgpg %}
-    <div class="border-t border-gray-800 px-5 pb-5">
-      <p class="text-xs text-gray-500 mt-4 mb-2 uppercase tracking-wide">Analitos en mg/g (no graficados — escala diferente)</p>
-      <div class="overflow-x-auto">
-        <table class="text-sm">
+      <!-- por lote (barras horizontales) -->
+      <div>
+        <p class="text-xs text-gray-600 mb-2">por lote · hue = analito</p>
+        <div class="h-72 relative">
+          <canvas id="grafico-cannabinoides-inv"></canvas>
+        </div>
+      </div>
+      <!-- tabla mg/g -->
+      {% if tabla_mgpg %}
+      <div>
+        <p class="text-xs text-gray-500 mb-2 uppercase tracking-wide">mg/g (escala diferente)</p>
+        <table class="text-sm w-full">
           <thead>
             <tr class="text-xs text-gray-600 border-b border-gray-800">
-              <th class="text-left pr-8 py-1.5">Lote</th>
-              <th class="text-left pr-8 py-1.5">Analito</th>
-              <th class="text-right pr-4 py-1.5">Valor (promedio)</th>
-              <th class="text-left py-1.5">Unidad</th>
+              <th class="text-left pr-4 py-1.5">Lote</th>
+              <th class="text-left pr-4 py-1.5">Analito</th>
+              <th class="text-right pr-2 py-1.5">Valor</th>
+              <th class="text-left py-1.5">U.</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-800/60">
             {% for row in tabla_mgpg %}
             <tr>
-              <td class="pr-8 py-2 text-gray-400 text-xs">{{ row.lote_nombre }}</td>
-              <td class="pr-8 py-2 text-gray-200 font-medium">{{ row.nombre_analito }}</td>
-              <td class="pr-4 py-2 text-green-400 font-bold text-right">{{ row.valor }}</td>
+              <td class="pr-4 py-2 text-gray-400 text-xs">{{ row.lote_nombre }}</td>
+              <td class="pr-4 py-2 text-gray-200 font-medium text-xs">{{ row.nombre_analito }}</td>
+              <td class="pr-2 py-2 text-green-400 font-bold text-right text-xs">{{ row.valor }}</td>
               <td class="py-2 text-gray-500 text-xs">{{ row.unidad }}</td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
+      {% endif %}
     </div>
-    {% endif %}
   </section>
 
-  <!-- ── SECCIÓN 3: Perfil de terpenos (gráfico) ── -->
+  <!-- ── SECCIÓN 3: Terpenos ── -->
   <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-    <div class="px-5 py-3 border-b border-gray-800 flex flex-wrap items-baseline gap-3">
+    <div class="px-5 py-3 border-b border-gray-800">
       <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">Perfil de Terpenos</h2>
-      <span class="text-xs text-gray-600">valores en %m/m — promedio por lote</span>
     </div>
-    <div class="p-5">
-      <div class="overflow-x-auto">
-        <div class="min-w-[420px]">
-          <canvas id="grafico-terpenos" height="280"></canvas>
+    <div class="p-4 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- por analito (barras verticales) -->
+      <div>
+        <p class="text-xs text-gray-600 mb-2">por analito · hue = lote</p>
+        <div class="h-72 relative">
+          <canvas id="grafico-terpenos"></canvas>
+        </div>
+      </div>
+      <!-- por lote (barras horizontales) -->
+      <div>
+        <p class="text-xs text-gray-600 mb-2">por lote · hue = analito</p>
+        <div class="h-72 relative">
+          <canvas id="grafico-terpenos-inv"></canvas>
         </div>
       </div>
     </div>
@@ -126,76 +139,84 @@
   const datosCanabinoides = {{ datos_cannabinoides | safe }};
   const datosTerpenos     = {{ datos_terpenos | safe }};
 
-  const opcionesBase = {
-    responsive: true,
-    maintainAspectRatio: true,
-    plugins: {
-      legend: {
-        labels: { color: '#9ca3af', font: { size: 12 } }
-      },
-      tooltip: {
-        callbacks: {
-          label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} %m/m`
-        }
-      }
-    },
-    scales: {
-      x: {
-        ticks: { color: '#6b7280', font: { size: 11 } },
-        grid:  { color: '#1f2937' }
-      },
-      y: {
-        beginAtZero: true,
-        ticks: {
-          color: '#6b7280',
-          font: { size: 11 },
-          callback: v => v + '%'
-        },
-        grid: { color: '#1f2937' }
-      }
-    }
+  // Paleta para el eje invertido (hue = analito)
+  const paletaAnalitos = [
+    '#4ade80','#60a5fa','#f87171','#fbbf24','#a78bfa',
+    '#34d399','#fb923c','#38bdf8','#e879f9','#94a3b8',
+  ];
+
+  // Invierte labels↔datasets: de (X=analito, hue=lote) a (X=lote, hue=analito)
+  function invertirGrafico(datos) {
+    const lotes   = datos.datasets.map(d => d.label);
+    const analitos = datos.labels;
+    const datasets = analitos.map((analito, j) => ({
+      label: analito,
+      data: datos.datasets.map(d => d.data[j] ?? 0),
+      backgroundColor: paletaAnalitos[j % paletaAnalitos.length],
+    }));
+    return { labels: lotes, datasets };
+  }
+
+  const escalaBase = {
+    ticks: { color: '#6b7280', font: { size: 11 } },
+    grid:  { color: '#1f2937' },
   };
 
-  new Chart(
-    document.getElementById('grafico-cannabinoides'),
-    {
-      type: 'bar',
-      data: datosCanabinoides,
-      options: {
-        ...opcionesBase,
-        plugins: {
-          ...opcionesBase.plugins,
-          title: {
-            display: true,
-            text: 'Perfil de Cannabinoides por Lote (%m/m)',
-            color: '#d1d5db',
-            font: { size: 13, weight: 'normal' },
-            padding: { bottom: 16 }
-          }
-        }
-      }
-    }
-  );
+  // Barras verticales: X = analito, Y = %
+  const opcionesVertical = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 12 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y} %m/m` } },
+    },
+    scales: {
+      x: { ...escalaBase },
+      y: { ...escalaBase, beginAtZero: true, ticks: { ...escalaBase.ticks, callback: v => v + '%' } },
+    },
+  };
 
-  new Chart(
-    document.getElementById('grafico-terpenos'),
-    {
-      type: 'bar',
-      data: datosTerpenos,
-      options: {
-        ...opcionesBase,
-        plugins: {
-          ...opcionesBase.plugins,
-          title: {
-            display: true,
-            text: 'Perfil de Terpenos por Lote (%m/m)',
-            color: '#d1d5db',
-            font: { size: 13, weight: 'normal' },
-            padding: { bottom: 16 }
-          }
-        }
-      }
-    }
-  );
+  // Barras horizontales: Y = lote, X = %
+  const opcionesHorizontal = {
+    responsive: true,
+    maintainAspectRatio: false,
+    indexAxis: 'y',
+    plugins: {
+      legend: { labels: { color: '#9ca3af', font: { size: 11 }, boxWidth: 12 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.x} %m/m` } },
+    },
+    scales: {
+      x: { ...escalaBase, beginAtZero: true, ticks: { ...escalaBase.ticks, callback: v => v + '%' } },
+      y: { ...escalaBase },
+    },
+  };
+
+  // Cannabinoides: por analito (vertical)
+  new Chart(document.getElementById('grafico-cannabinoides'), {
+    type: 'bar',
+    data: datosCanabinoides,
+    options: opcionesVertical,
+  });
+
+  // Cannabinoides: por lote (horizontal)
+  new Chart(document.getElementById('grafico-cannabinoides-inv'), {
+    type: 'bar',
+    data: invertirGrafico(datosCanabinoides),
+    options: opcionesHorizontal,
+  });
+
+  // Terpenos: por analito (vertical)
+  new Chart(document.getElementById('grafico-terpenos'), {
+    type: 'bar',
+    data: datosTerpenos,
+    options: opcionesVertical,
+  });
+
+  // Terpenos: por lote (horizontal)
+  new Chart(document.getElementById('grafico-terpenos-inv'), {
+    type: 'bar',
+    data: invertirGrafico(datosTerpenos),
+    options: opcionesHorizontal,
+  });
 </script>
 {% endblock %}

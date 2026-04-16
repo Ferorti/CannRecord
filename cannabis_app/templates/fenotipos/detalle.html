@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block titulo %}Fenotipos · {{ planta.codigo_tag }} — Canndico{% endblock %}
+
+{% block contenido %}
+
+<!-- Header -->
+<div class="mb-6">
+  <a href="/fenotipos/" class="text-xs text-gray-500 hover:text-gray-300 transition-colors">← Fenotipos</a>
+  <h1 class="text-2xl font-bold text-white mt-2 font-mono">{{ planta.codigo_tag }}</h1>
+  <p class="text-gray-400 mt-1">{{ planta.variedad }} · {{ planta.zona }}</p>
+</div>
+
+<!-- Tarjetas de valores clave -->
+<div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+  <div class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3">
+    <p class="text-xs text-gray-500 uppercase tracking-wide">Altura final</p>
+    <p class="text-xl font-bold text-green-400 mt-1">
+      {% if altura is not none %}{{ altura }} <span class="text-sm font-normal text-gray-500">{{ u_altura or 'cm' }}</span>{% else %}<span class="text-gray-600 text-base font-normal">—</span>{% endif %}
+    </p>
+  </div>
+  <div class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3">
+    <p class="text-xs text-gray-500 uppercase tracking-wide">Rendimiento</p>
+    <p class="text-xl font-bold text-green-400 mt-1">
+      {% if rendimiento is not none %}{{ rendimiento }} <span class="text-sm font-normal text-gray-500">{{ u_rend or 'g' }}</span>{% else %}<span class="text-gray-600 text-base font-normal">—</span>{% endif %}
+    </p>
+  </div>
+  <div class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3">
+    <p class="text-xs text-gray-500 uppercase tracking-wide">Días a floración</p>
+    <p class="text-xl font-bold text-green-400 mt-1">
+      {% if dias_floracion is not none %}{{ dias_floracion | int }} <span class="text-sm font-normal text-gray-500">días</span>{% else %}<span class="text-gray-600 text-base font-normal">—</span>{% endif %}
+    </p>
+  </div>
+  <div class="bg-gray-900 border border-gray-800 rounded-lg px-4 py-3">
+    <p class="text-xs text-gray-500 uppercase tracking-wide">Densidad tricomas</p>
+    <p class="text-xl font-bold text-green-400 mt-1">
+      {% if tricomas is not none %}{{ tricomas }}{% else %}<span class="text-gray-600 text-base font-normal">—</span>{% endif %}
+    </p>
+  </div>
+</div>
+
+<!-- Secciones desplegables por categoría -->
+<div class="flex flex-col gap-3">
+
+  {% set categorias = [
+    ('morfologica',  'Morfológica',  true),
+    ('fenologica',   'Fenológica',   false),
+    ('productiva',   'Productiva',   false),
+    ('sanitaria',    'Sanitaria',    false),
+  ] %}
+
+  {% for clave, etiqueta, primera in categorias %}
+  <div x-data="{ abierto: {{ 'true' if primera else 'false' }} }"
+       class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+
+    <!-- Header desplegable -->
+    <button @click="abierto = !abierto"
+            class="w-full flex items-center justify-between px-4 py-3 bg-gray-800 hover:bg-gray-700 transition-colors cursor-pointer">
+      <div class="flex items-center gap-2">
+        <span class="text-sm font-semibold text-gray-200">{{ etiqueta }}</span>
+        {% if por_categoria[clave] %}
+          <span class="text-xs text-gray-500">({{ por_categoria[clave] | length }})</span>
+        {% endif %}
+      </div>
+      <svg :class="abierto ? 'rotate-180' : ''"
+           class="w-4 h-4 text-gray-400 transition-transform duration-200 shrink-0"
+           xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+           stroke-width="2" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+      </svg>
+    </button>
+
+    <!-- Contenido colapsable -->
+    <div x-show="abierto" x-collapse>
+      {% if por_categoria[clave] %}
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-xs text-gray-500 uppercase tracking-wide border-b border-gray-800">
+              <th class="text-left px-5 py-3">Rasgo</th>
+              <th class="text-right px-5 py-3">Valor</th>
+              <th class="text-left px-5 py-3">Unidad</th>
+              <th class="text-left px-5 py-3 hidden md:table-cell">Etapa</th>
+              <th class="text-left px-5 py-3 hidden lg:table-cell">Fecha</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-800">
+            {% for obs in por_categoria[clave] %}
+            <tr class="hover:bg-gray-800/40 transition-colors">
+              <td class="px-5 py-3 text-gray-200">{{ obs.rasgo | replace('_', ' ') }}</td>
+              <td class="px-5 py-3 text-right">
+                {% if obs.valor_numerico is not none %}
+                  <span class="text-green-400 font-bold">{{ obs.valor_numerico }}</span>
+                {% else %}
+                  <span class="text-gray-300">{{ obs.valor_categorico }}</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-3 text-gray-500 text-xs">{{ obs.unidad or '—' }}</td>
+              <td class="px-5 py-3 text-gray-500 text-xs hidden md:table-cell capitalize">
+                {{ obs.etapa_fenologica | replace('_', ' ') if obs.etapa_fenologica else '—' }}
+              </td>
+              <td class="px-5 py-3 text-gray-500 text-xs hidden lg:table-cell">{{ obs.fecha_observacion }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="px-6 py-8 text-center">
+        <p class="text-gray-500 text-sm">Sin observaciones {{ etiqueta | lower }}s para esta planta.</p>
+      </div>
+      {% endif %}
+    </div>
+
+  </div>
+  {% endfor %}
+
+</div>
+{% endblock %}

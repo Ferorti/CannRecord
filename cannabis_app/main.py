@@ -2,10 +2,12 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from routers import cultivares, lotes, laboratorio, ambiente
-from base_datos import get_db
+from routers import cultivares, lotes, laboratorio, ambiente, genomica, fenotipos, reportes
+from base_datos import get_db, inicializar_schemas
 
 app = FastAPI(title="BioSeed", description="Plataforma de bioinformática para Cannabis sativa")
+
+inicializar_schemas()
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
@@ -15,6 +17,9 @@ app.include_router(cultivares.router)
 app.include_router(lotes.router)
 app.include_router(laboratorio.router)
 app.include_router(ambiente.router)
+app.include_router(genomica.router)
+app.include_router(fenotipos.router)
+app.include_router(reportes.router)
 
 
 @app.get("/")
