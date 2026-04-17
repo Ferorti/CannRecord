@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Análisis bioinformático — Canndico{% endblock %}
+
+{% block contenido %}
+<div class="mb-4">
+  <h1 class="text-2xl font-bold text-green-400">Análisis bioinformático</h1>
+  <p class="text-sm text-gray-500 mt-1">Visualizador interactivo de datos genómicos</p>
+</div>
+
+<div class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+  <iframe
+    src="http://127.0.0.1:5111"
+    width="100%"
+    style="height: calc(100vh - 120px);"
+    frameborder="0"
+    allowfullscreen>
+    <p class="p-6 text-sm text-gray-500">
+      El visualizador no está disponible. Verificar que la aplicación Shiny esté corriendo en puerto 5111.
+    </p>
+  </iframe>
+</div>
+{% endblock %}

@@ -8,7 +8,7 @@
 
 ## Contexto general
 
-**BioSeed** es una plataforma de banco de datos y bioinformática para *Cannabis sativa*.
+**Canndico Agricultura digital** es una plataforma de banco de datos y bioinformática para *Cannabis sativa*.
 El objetivo inmediato es un demo navegable de ~20 minutos para contactos institucionales.
 **No es un producto comercial.** Es un demostrador técnico.
 
@@ -60,8 +60,9 @@ canndapp/
     │   ├── ambiente.py      # /ambiente/*
     │   ├── genomica.py      # /genetica-varietal/*
     │   ├── fenotipos.py     # /fenotipos/*
-    │   ├── reportes.py      # /reportes/* (PDF con reportlab)
-    │   └── registro.py      # /registro-operativo/*
+    │   ├── reportes.py      # /reportes/* (PDF estático informe_sar1053.pdf)
+    │   ├── registro.py      # /registro-operativo/*
+    │   └── bioinformatica.py  # /bioinformatica/*
     ├── templates/
     │   ├── base.html        # Layout con sidebar (incluye link Genómica)
     │   ├── inicio.html      # Dashboard
@@ -77,8 +78,10 @@ canndapp/
     │   ├── fenotipos/
     │   │   ├── lista.html         # /fenotipos/ — tabla agrupada por variedad
     │   │   └── detalle.html       # /fenotipos/{planta_id} — tabs por categoría + resumen
-    │   └── reportes/
-    │       └── lista.html         # /reportes/ — índice con botones de descarga PDF
+    │   ├── reportes/
+    │   │   └── lista.html         # /reportes/ — índice con botones de descarga PDF
+    │   └── bioinformatica/
+    │       └── index.html         # /bioinformatica/ — iframe Shiny puerto 5111
     │   ├── laboratorio/
     │   │   └── perfil_analitico.html
     │   ├── ambiente/
@@ -481,7 +484,9 @@ Resultado de comparar dos perfiles genéticos. 2 comparaciones.
 **Estado:** implementado.
 
 Muestra un resumen ejecutivo del estado actual del sistema:
-- **4 tarjetas:** total variedades, plantas activas, lotes totales, lotes cosechados
+- **Header:** `flex justify-between items-center` con `<h1>Monitor de recursos</h1>` a la izquierda y logo `static/img/logo_blanco.svg` (`h-16`) a la derecha.
+- **4 tarjetas globales:** colores en el mismo orden que las métricas de ambiente — variedades (red-400), plantas activas (blue-400), lotes totales (green-400), lotes cosechados (violet-400). Solo el número grande lleva color; el label permanece en gray-500.
+- **Sección Canndico SRL:** los tres números (plantas activas, lotes en curso, resultados lab) en sky-400 (celeste).
 - **Sección destacada Canndico SRL:** métricas de plantas activas, lotes en curso y últimos resultados de lab
 - **Fila inferior `lg:grid-cols-2`:** "Últimos resultados de laboratorio" (izquierda) + "Temperatura por zona" (derecha). La card "Muestras por estado" fue eliminada.
 
@@ -533,12 +538,17 @@ Dos secciones:
 ### GET `/reportes/variedad/{id}` — PDF de variedad
 **Estado:** implementado.
 
-Genera PDF en memoria con reportlab y devuelve como `StreamingResponse` con `Content-Disposition: attachment`. Secciones: header (CannRecord + nombre + org + fecha), perfil de quimiotipos (tabla), datos de cultivo (lotes), resultados analíticos (promedio por analito de todos los resultados del cultivar), observaciones fenotípicas (promedio por rasgo). Paleta: headers de tabla verde `#166534`, filas alternadas `#f9fafb`.
+Devuelve siempre el archivo estático `static/informe_sar1053.pdf` como descarga (`FileResponse`, `filename="informe_sar1053.pdf"`). No genera PDF dinámicamente. El `variedad_id` del path es ignorado — la ruta existe para que los botones del índice funcionen en el demo.
+
+### GET `/bioinformatica/` — Análisis bioinformático
+**Estado:** implementado.
+
+Renderiza un iframe apuntando a `http://127.0.0.1:5111` (aplicación Shiny local). Sin queries a la DB. El iframe ocupa `calc(100vh - 120px)` de alto. Mensaje de fallback dentro del iframe si Shiny no está corriendo. Ícono sidebar: `cpu-chip` (Heroicons outline).
 
 ### GET `/trazabilidad/` — Lista de lotes (Trazabilidad)
 **Estado:** implementado con pestañas Alpine.js.
 
-**Tres pestañas** (orden: Semillas → Cultivo → Cosecha). Pestaña por defecto: Semillas. La pestaña Regulatorio fue movida a `/registro/`.
+**Tres pestañas** (orden: Semillas → Cultivo → Cosecha). Pestaña por defecto: Semillas. La pestaña Regulatorio fue movida a `/registro-operativo/`.
 
 **Pestaña "Semillas"** — tabla de lotes de semilla. Columnas: variedad (row click → detalle), código lote (hidden md), organización (hidden lg), stock inicial, stock actual (green-400 si > 0, red-400 si ≤ 0), fecha vencimiento est. (hidden md), estado (badge), eventos germinación (hidden lg).
 Badge de estado: activo=verde, agotado/vencido=rojo, cuarentena=amarillo.
@@ -554,10 +564,10 @@ Query: JOIN completo `lote_cosecha → lote_cultivo → ciclo_cultivo → sitio 
 
 El router pasa `lotes_cultivo`, `lotes_cosecha` y `lotes_semilla` al template. Las pestañas usan `x-show` + `style="display:none"` en las inactivas para evitar flash.
 
-### GET `/registros/` — Registros unificados
+### GET `/registro-operativo/` — Registro operativo
 **Estado:** implementado con pestañas Alpine.js.
 
-**Dos pestañas** (orden: Operaciones → Eventos regulatorios). Pestaña por defecto: Operaciones. URL: `/registros/`.
+**Dos pestañas** (orden: Operaciones → Eventos regulatorios). Pestaña por defecto: Operaciones. URL: `/registro-operativo/`.
 
 **Pestaña "Operaciones"** — log cronológico unificado de todos los eventos del sistema. 6 fuentes combinadas con UNION ALL, ordenadas por fecha DESC:
 - **Siembra** (movimiento_semilla tipo=siembra) — badge verde
@@ -734,7 +744,7 @@ Tabla con todos los análisis WGS/GBS registrados. Columnas: muestra (código la
 
 `{muestra_id}` es el UUID de la muestra vinculada. Devuelve 404 si no existe análisis para esa muestra. Secciones:
 
-- **Header:** variedad, planta, fecha análisis, secuenciador, genoma de referencia (referencia: `Jamaican Lion Mother GCA_012923435.1`), tipo de análisis.
+- **Header:** variedad, planta, fecha análisis, secuenciador, genoma de referencia (referencia: `Jamaican Lion Mother GCA_012923435.1`), tipo de análisis. Link "Explorar datos genómicos →" (`/bioinformatica/`, misma pestaña, `text-green-400 hover:text-green-300`, ícono flecha derecha) debajo de los metadatos.
 - **4 tarjetas de resumen:** sexo inferido (con Y-Ratio), quimiotipo inferido (con descripción), heterocigosidad %, cobertura promedio, total variantes con conteo de codificantes.
 - **Cobertura de genes:** tabla con nombre_gen, contig, posición, cobertura promedio, badge presente/ausente. THCAS en rojo (ausente), CBDAS/CBCAS en verde (presentes). Nota de interpretación del quimiotipo al pie.
 - **Variantes en genes de interés:** tabla agrupada por gen con posición, cambio nucleótido (HGVS), cambio proteína, tipo variante, badge de impacto (alto/moderado/bajo). 25 variantes en 8 genes.

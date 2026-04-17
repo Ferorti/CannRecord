@@ -3,18 +3,21 @@
 {% block titulo %}Canndico Agricultura Digital{% endblock %}
 
 {% block contenido %}
-<h1 class="text-2xl font-bold text-green-400 mb-1">Monitor de recursos</h1>
+<div class="flex justify-between items-center mb-1">
+  <h1 class="text-2xl font-bold text-green-400">Monitor de recursos</h1>
+  <img src="/static/img/logo_blanco.svg" alt="Canndico" class="h-16">
+</div>
 <p class="text-xs text-gray-500 mb-6">Totales globales · todas las organizaciones</p>
 
 <!-- ── Tarjetas globales ── -->
 <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
   <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
     <p class="text-xs text-gray-500 uppercase tracking-wide">Variedades</p>
-    <p class="text-3xl font-bold text-green-400 mt-1">{{ total_cultivares }}</p>
+    <p class="text-3xl font-bold text-yellow-400 mt-1">{{ total_cultivares }}</p>
   </div>
   <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
     <p class="text-xs text-gray-500 uppercase tracking-wide">Plantas activas</p>
-    <p class="text-3xl font-bold text-green-400 mt-1">{{ plantas_activas }}</p>
+    <p class="text-3xl font-bold text-blue-400 mt-1">{{ plantas_activas }}</p>
   </div>
   <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
     <p class="text-xs text-gray-500 uppercase tracking-wide">Lotes totales</p>
@@ -22,7 +25,7 @@
   </div>
   <div class="bg-gray-900 border border-gray-800 rounded-lg p-4">
     <p class="text-xs text-gray-500 uppercase tracking-wide">Lotes cosechados</p>
-    <p class="text-3xl font-bold text-green-400 mt-1">{{ lotes_cosechados }}</p>
+    <p class="text-3xl font-bold text-violet-400 mt-1">{{ lotes_cosechados }}</p>
   </div>
 </div>
 
@@ -37,16 +40,16 @@
   <div class="grid grid-cols-3 gap-4 mb-5">
     <div class="bg-gray-950 rounded-lg p-3 border border-gray-800">
       <p class="text-xs text-gray-500 uppercase tracking-wide">Plantas activas</p>
-      <p class="text-2xl font-bold text-green-400 mt-1">{{ canndico_plantas_activas }}</p>
+      <p class="text-2xl font-bold text-sky-400 mt-1">{{ canndico_plantas_activas }}</p>
     </div>
     <div class="bg-gray-950 rounded-lg p-3 border border-gray-800">
       <p class="text-xs text-gray-500 uppercase tracking-wide">Lotes en curso</p>
-      <p class="text-2xl font-bold text-green-400 mt-1">{{ canndico_lotes_en_curso }}</p>
+      <p class="text-2xl font-bold text-sky-400 mt-1">{{ canndico_lotes_en_curso }}</p>
       <p class="text-xs text-gray-600 mt-0.5">de {{ canndico_total_lotes }} totales</p>
     </div>
     <div class="bg-gray-950 rounded-lg p-3 border border-gray-800">
       <p class="text-xs text-gray-500 uppercase tracking-wide">Resultados lab</p>
-      <p class="text-2xl font-bold text-green-400 mt-1">{{ canndico_resultados | length }}</p>
+      <p class="text-2xl font-bold text-sky-400 mt-1">{{ canndico_resultados | length }}</p>
       <p class="text-xs text-gray-600 mt-0.5">últimos mostrados</p>
     </div>
   </div>
