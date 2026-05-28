@@ -3,7 +3,10 @@
 {% block titulo %}Perfil metabólico — Canndico{% endblock %}
 
 {% block contenido %}
-<h1 class="text-2xl font-bold text-green-400 mb-2">Perfil metabólico</h1>
+<div class="flex justify-between items-center mb-2">
+  <h1 class="text-2xl font-bold text-green-400">Perfil metabólico</h1>
+  <img src="/static/img/logo.svg" alt="Canndico" class="h-12">
+</div>
 <p class="text-sm text-gray-500 mb-8">
   Resultados de laboratorio por lote cosechado —
   {% for l in lotes %}<span class="text-gray-400">{{ l.nombre }}</span>{% if not loop.last %}, {% endif %}{% endfor %}
