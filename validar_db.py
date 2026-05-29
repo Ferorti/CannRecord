@@ -17,7 +17,7 @@ import json
 import sys
 from datetime import datetime
 
-DB_PATH = sys.argv[1] if len(sys.argv) > 1 else "../cannabis_demo.db"
+DB_PATH = sys.argv[1] if len(sys.argv) > 1 else "cannabis_demo.db"
 
 conn = sqlite3.connect(DB_PATH)
 conn.row_factory = sqlite3.Row
@@ -84,19 +84,19 @@ seccion("2. Conteos mínimos")
 
 conteos = [
     ("organizacion",                3,  3),
-    ("sitio",                       3,  3),
-    ("cultivar",                    8,  None),
-    ("quimiotipo_cultivar",         10, None),
-    ("alias_cultivar",              11, None),
-    ("planta",                      80, None),
-    ("ciclo_cultivo",               4,  None),
-    ("lote_cultivo",                12, None),
-    ("lote_cosecha",                6,  None),
-    ("muestra",                     17, None),
-    ("resultado_laboratorio",       10, None),
-    ("item_resultado_laboratorio",  89, None),
+    ("sitio",                       2,  2),
+    ("cultivar",                    5,  None),
+    ("quimiotipo_cultivar",         5,  None),
+    ("alias_cultivar",              6,  None),
+    ("planta",                      75, None),
+    ("ciclo_cultivo",               3,  None),
+    ("lote_cultivo",                5,  None),
+    ("lote_cosecha",                5,  None),
+    ("muestra",                     6,  None),
+    ("resultado_laboratorio",       5,  None),
+    ("item_resultado_laboratorio",  45, None),
     ("lectura_ambiental",           850, None),
-    ("evento_tratamiento",          35, None),
+    ("evento_tratamiento",          14, None),
     ("analisis_genomico",           1,  1),
     ("cobertura_gen",               19, 19),
     ("variante_gen_interes",        25, 25),
@@ -292,17 +292,17 @@ else:
     else:
         fail("C1-QCBD no encontrada — revisar migrar_datos_reales.py")
 
-    # Plantas activas de Canndico
-    plantas_activas = cur.execute("""
+    # Plantas de Canndico (cualquier estado)
+    plantas_total = cur.execute("""
         SELECT COUNT(DISTINCT p.id) FROM planta p
         JOIN fuente_propagacion fp ON fp.id = p.fuente_propagacion_id
         JOIN cultivar c ON c.id = fp.cultivar_id
-        WHERE c.org_id = ? AND p.estado = 'activa'
+        WHERE c.org_id = ?
     """, (org_id,)).fetchone()[0]
-    if plantas_activas >= 20:
-        ok(f"Plantas activas Canndico: {plantas_activas}")
+    if plantas_total >= 20:
+        ok(f"Plantas Canndico: {plantas_total}")
     else:
-        warn(f"Plantas activas Canndico: {plantas_activas} (esperado ≥ 20)")
+        warn(f"Plantas Canndico: {plantas_total} (esperado ≥ 20)")
 
     # Resultados de laboratorio de Canndico
     resultados = cur.execute("""

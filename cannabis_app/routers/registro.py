@@ -86,7 +86,7 @@ def lista_registro(request: Request):
             UNION ALL
 
             SELECT 'Nuevo lote' AS tipo_evento,
-                   lcu.creado_en AS fecha,
+                   cc.fecha_inicio AS fecha,
                    'lote_cultivo' AS tabla_origen,
                    lcu.id AS registro_id,
                    lcu.nombre AS descripcion,
@@ -99,7 +99,7 @@ def lista_registro(request: Request):
 
             UNION ALL
 
-            SELECT 'Compra semillas' AS tipo_evento,
+            SELECT 'Ingreso de germoplasma' AS tipo_evento,
                    ms.fecha AS fecha,
                    'movimiento_semilla' AS tabla_origen,
                    ms.id AS registro_id,
@@ -121,30 +121,6 @@ def lista_registro(request: Request):
             op["fecha_fmt"] = _fmt_fecha(op.get("fecha"))
             operaciones.append(op)
 
-        # ── Regulatorio: agrupado por ciclo ─────────────────────────────────
-        hitos_rows = db.execute("""
-            SELECT hr.id, hr.tipo_hito, hr.fecha_hito, hr.organismo,
-                   hr.numero_expediente, hr.resultado, hr.descripcion,
-                   hr.hash_contenido AS hash,
-                   COALESCE(cc.nombre, 'Sin ciclo') AS ciclo_nombre,
-                   lc.nombre AS lote_nombre,
-                   o.nombre AS org_nombre
-            FROM hito_regulatorio hr
-            LEFT JOIN ciclo_cultivo cc ON cc.id = hr.ciclo_cultivo_id
-            LEFT JOIN lote_cultivo lc ON lc.id = hr.lote_cultivo_id
-            LEFT JOIN sitio s ON s.id = cc.sitio_id
-            LEFT JOIN organizacion o ON o.id = s.org_id
-            ORDER BY cc.nombre, hr.fecha_hito DESC
-        """).fetchall()
-
-        por_ciclo = {}
-        for h in hitos_rows:
-            ciclo = h["ciclo_nombre"]
-            if ciclo not in por_ciclo:
-                por_ciclo[ciclo] = []
-            por_ciclo[ciclo].append(h)
-
     return templates.TemplateResponse(request, "registro/lista.html", {
         "operaciones": operaciones,
-        "por_ciclo": por_ciclo,
     })

@@ -42,21 +42,19 @@
 
     <!-- VPD -->
     {% set vpd = ultima_lectura.get('vpd_kpa') %}
-    {% if vpd %}
-      {% set vpd_ok = vpd.valor >= 0.8 and vpd.valor <= 1.4 %}
-    {% else %}
-      {% set vpd_ok = false %}
-    {% endif %}
-    <div class="bg-gray-900 border {% if vpd and vpd_ok %}border-gray-800{% else %}border-yellow-800{% endif %} rounded-lg p-4">
+    {% if vpd %}{% set vpd_ok = vpd.valor >= 0.8 and vpd.valor <= 1.4 %}{% endif %}
+    <div class="bg-gray-900 border {% if vpd and not vpd_ok %}border-yellow-800{% else %}border-gray-800{% endif %} rounded-lg p-4">
       <p class="text-xs text-gray-500 uppercase tracking-wide">VPD</p>
-      <p class="text-3xl font-bold {% if vpd and vpd_ok %}text-green-400{% else %}text-yellow-400{% endif %} mt-2">
-        {{ vpd.valor if vpd else '—' }}<span class="text-lg font-normal text-gray-500 ml-1">kPa</span>
+      {% if vpd %}
+      <p class="text-3xl font-bold {% if vpd_ok %}text-green-400{% else %}text-yellow-400{% endif %} mt-2">
+        {{ vpd.valor }}<span class="text-lg font-normal text-gray-500 ml-1">kPa</span>
       </p>
-      <p class="text-xs mt-2 {% if vpd and vpd_ok %}text-green-700{% else %}text-yellow-700{% endif %}">
-        {% if vpd %}
-          {% if vpd_ok %}en rango óptimo{% else %}fuera de rango (0.8–1.4){% endif %}
-        {% endif %}
+      <p class="text-xs mt-2 {% if vpd_ok %}text-green-700{% else %}text-yellow-700{% endif %}">
+        {% if vpd_ok %}en rango óptimo{% else %}fuera de rango (0.8–1.4){% endif %}
       </p>
+      {% else %}
+      <p class="text-3xl font-bold text-gray-500 mt-2">Sin datos</p>
+      {% endif %}
     </div>
 
     <!-- CO₂ -->
@@ -76,8 +74,8 @@
 
   </div>
 
-  <!-- ── SECCIONES 2 y 3: Temp+HR y CO₂ en grid ── -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+  <!-- ── SECCIONES 2–4: Tres gráficos en grid responsive ── -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
     <!-- Temperatura y Humedad -->
     <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
@@ -103,21 +101,25 @@
       </div>
     </section>
 
-  </div>
-
-  <!-- ── SECCIÓN 4: VPD — ancho completo centrado ── -->
-  <div class="max-w-2xl mx-auto w-full">
+    <!-- VPD -->
     <section class="bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
       <div class="px-5 py-3 border-b border-gray-800 flex flex-wrap items-baseline gap-3">
         <h2 class="text-sm font-semibold text-gray-300 uppercase tracking-wide">VPD — Déficit de Presión de Vapor</h2>
-        <span class="text-xs text-gray-600">rango óptimo: 0.8 – 1.4 kPa</span>
+        {% if not vpd_sin_datos %}<span class="text-xs text-gray-600">rango óptimo: 0.8 – 1.4 kPa</span>{% endif %}
       </div>
       <div class="p-4">
         <div class="h-64 relative">
+          {% if vpd_sin_datos %}
+          <div class="h-full flex items-center justify-center">
+            <p class="text-sm text-gray-500">Sin datos disponibles</p>
+          </div>
+          {% else %}
           <canvas id="grafico-vpd"></canvas>
+          {% endif %}
         </div>
       </div>
     </section>
+
   </div>
 
   <!-- ── SECCIÓN 5: Dispositivos ── -->
@@ -203,6 +205,7 @@
     },
   });
 
+  {% if not vpd_sin_datos %}
   // Gráfico 2 — VPD con líneas de referencia
   new Chart(document.getElementById('grafico-vpd'), {
     type: 'line',
@@ -224,6 +227,7 @@
       },
     },
   });
+  {% endif %}
 
   // Gráfico 3 — CO₂
   new Chart(document.getElementById('grafico-co2'), {

@@ -7,7 +7,7 @@ router = APIRouter(prefix="/ambiente", tags=["ambiente"])
 templates = Jinja2Templates(directory="templates")
 
 # Zona con datos ambientales en el demo
-_ZONA_NOMBRE = "Sala B — Floración"
+_ZONA_NOMBRE = "Invernadero 2 — Floración"
 
 # Metadatos por métrica para la UI
 _META_METRICA = {
@@ -162,4 +162,5 @@ def dashboard_ambiente(request: Request):
         "datos_vpd": datos_vpd,
         "datos_co2": datos_co2,
         "dispositivos": dispositivos,
+        "vpd_sin_datos": len(series["vpd_kpa"]) == 0,
     })

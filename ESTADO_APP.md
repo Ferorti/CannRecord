@@ -36,15 +36,25 @@ En una etapa posterior se rediseñará de forma más robusta.
 
 ```
 canndapp/
-├── cannabis_demo.db         # Base SQLite con datos cargados (incluye genómico + semillas)
+├── cannabis_demo.db         # Base SQLite con datos reales Canndico cargados
 ├── schema.sql               # Esquema base
 ├── schema_genomico.sql      # Esquema tablas genómicas (CREATE TABLE IF NOT EXISTS)
 ├── schema_fenotipos_regulatorio.sql  # Esquema fenotipos y regulatorio
 ├── schema_semillas.sql      # Esquema módulo semillas (lote_semilla, movimiento_semilla, evento_germinacion, vista stock_semilla)
-├── seed_data.py             # Script que pobló la base (referencia)
-├── seed_genomica.py         # Script que pobló las tablas genómicas (SAR1053)
-├── seed_semillas.py         # Script que pobló los lotes de semilla (4 lotes Canndico SRL)
+├── migrar_datos_reales.py   # PASO 1: entidades base — orgs, sitios, zonas, variedades, FP, usuarios
+├── seed_canndico.py         # PASO 2: datos operacionales Canndico (importa IDs de migrar_datos_reales)
+│   # IDs canónicos exportados: CICLO_N01/EX01/N02, LC_*, LCOS_*, MUE_*, RL_*, sensores, lote semilla
+├── seed_data.py             # Script original de datos demo BioSeed (referencia — NO ejecutado en DB actual)
+├── seed_genomica.py         # Script tablas genómicas — ejecutado 2026-05-28 (INSERT OR IGNORE, IDs fijos, muestra SAR1053-GEN vinculada a CV_C1QCBD/SITIO_INTA)
+├── seed_fenotipos.py        # PASO 3: observaciones fenotípicas (1125 filas) + hitos regulatorios (16 filas)
+├── seed_genomica.py         # PASO 4: tablas genómicas SAR1053 (INSERT OR IGNORE, IDs fijos)
+├── seed_semillas.py         # PASO 5: banco de semillas C1-QCBD (CEIS, 200 unidades) + movimientos
+│   # C1-QCBD: lote SEM-CEIS-C1QCBD-2024-01, stock actual 164 (descarte 6, siembra 30 → 28 plantas N-02)
+│   # Aromito: ya cubierto por seed_canndico.py (NISOR SRL, stock actual 472)
+├── seed_hashes.py           # PASO 6: hashes SHA-256 de integridad en 6 tablas
+│   # NOTA 2026-05-28: pipeline completo ejecutado. DB íntegra (validar_db.py: 0 errores, 0 warnings).
 ├── ESTADO_APP.md            # Este archivo
+├── ESTADO_DB.md             # Informe detallado del estado de la base de datos (tablas, columnas, datos, scripts)
 └── cannabis_app/
     ├── main.py              # Instancia FastAPI, monta routers, ruta /
     ├── base_datos.py        # get_db() + inicializar_schemas() (genómico + fenotipos/regulatorio + semillas)
@@ -62,6 +72,7 @@ canndapp/
     │   ├── fenotipos.py     # /fenotipos/*
     │   ├── reportes.py      # /reportes/* (PDF estático informe_sar1053.pdf)
     │   ├── registro.py      # /registro-operativo/*
+    │   ├── registro_institucional.py  # /registro-institucional/*
     │   └── bioinformatica.py  # /bioinformatica/*
     ├── templates/
     │   ├── base.html        # Layout con sidebar (incluye link Genómica)
@@ -74,7 +85,9 @@ canndapp/
     │   │   ├── trazabilidad.html  # /trazabilidad/{id}/trazabilidad + sección Hitos al pie
     │   │   └── detalle_semilla.html  # /trazabilidad/semillas/{id} — detalle lote semilla
     │   ├── registro/
-    │   │   └── lista.html         # /registros/ — pestañas Operaciones / Eventos regulatorios
+    │   │   └── lista.html         # /registro-operativo/ — tabla directa Operaciones (sin tabs)
+    │   ├── registro_institucional/
+    │   │   └── lista.html         # /registro-institucional/ — hitos por año + pills filtro
     │   ├── fenotipos/
     │   │   ├── lista.html         # /fenotipos/ — tabla agrupada por variedad
     │   │   └── detalle.html       # /fenotipos/{planta_id} — tabs por categoría + resumen
@@ -155,7 +168,8 @@ Establecimiento físico. Hay 3 en el demo.
 | direccion | TEXT | |
 | latitud | REAL | |
 | longitud | REAL | |
-| creado_en | TEXT NOT NULL | |
+| notas | TEXT | Agregada vía ALTER TABLE en migrar_datos_reales.py |
+| creado_en | TEXT NOT NULL | DEFAULT datetime('now') |
 
 ### zona
 Jerarquía física del sitio: sala → sector → banco. 11 zonas en el demo.
@@ -171,9 +185,9 @@ Jerarquía física del sitio: sala → sector → banco. 11 zonas en el demo.
 | notas | TEXT | |
 
 **Zonas del demo:**
-- Salas: `Sala A — Vegetativo`, `Sala B — Floración`
-- Sectores: A1, A2, B1, B2
-- Bancos: 5 bancos distribuidos en sectores
+- Invernaderos: `Invernadero 1 — Vegetativo`, `Invernadero 2 — Floración`
+- Sectores: `Sector A`, `Sector B` (en cada invernadero)
+- Exterior: `Predio Exterior`
 
 ### cultivar
 Variedad genética de cannabis. 8 cultivares en el demo (2 originales + 6 nuevos con datos reales).
@@ -565,27 +579,28 @@ Query: JOIN completo `lote_cosecha → lote_cultivo → ciclo_cultivo → sitio 
 El router pasa `lotes_cultivo`, `lotes_cosecha` y `lotes_semilla` al template. Las pestañas usan `x-show` + `style="display:none"` en las inactivas para evitar flash.
 
 ### GET `/registro-operativo/` — Registro operativo
-**Estado:** implementado con pestañas Alpine.js.
+**Estado:** implementado. Sin tabs — tabla directa con pills de filtro client-side.
 
-**Dos pestañas** (orden: Operaciones → Eventos regulatorios). Pestaña por defecto: Operaciones. URL: `/registro-operativo/`.
+Log cronológico unificado de todos los eventos del sistema. 6 fuentes combinadas con UNION ALL, ordenadas por fecha DESC: Siembra, Cosecha, Resultado laboratorio, Tratamiento, Nuevo lote, Ingreso de germoplasma (antes "Compra semillas" — el tipo almacenado en DB sigue siendo `descarte` en `movimiento_semilla.tipo`, el label cambió solo en la query SQL del router). Columnas: fecha (dd/mm/aaaa), tipo (badge coloreado por tipo), descripción (truncada 80 chars), organización (hidden md), Hash SHA-256 12 chars (hidden lg), Verificar BFA (hidden lg). Nota BFA al pie. Total en demo: ~38 registros.
 
-**Pestaña "Operaciones"** — log cronológico unificado de todos los eventos del sistema. 6 fuentes combinadas con UNION ALL, ordenadas por fecha DESC:
-- **Siembra** (movimiento_semilla tipo=siembra) — badge verde
-- **Cosecha** (lote_cosecha) — badge green-950/green-600
-- **Resultado laboratorio** (resultado_laboratorio) — badge azul
-- **Tratamiento** (evento_tratamiento con lote_cultivo_id) — badge gris
-- **Nuevo lote** (lote_cultivo, usando creado_en) — badge amarillo/yellow-500
-- **Compra semillas** (movimiento_semilla tipo=descarte) — badge rojo
+**Pills de filtro:** Todos | Nuevo lote | Cosecha | Tratamiento | Siembra | Resultado lab. | Ingreso de germoplasma. Filtrado client-side vía JS puro (`data-tipo` en cada `<tr>`). Una sola pill activa, estilo: activa=`bg-green-400 text-gray-900`, inactiva=`border border-gray-600 text-gray-400`. Badge "Ingreso de germoplasma": `bg-purple-900 text-purple-300 border border-purple-700`.
 
-Columnas: fecha (dd/mm/aaaa — formateada en Python), tipo (badge), descripción (truncada 80 chars), organización (hidden md), hash SHA-256 (12 primeros chars, font-mono, hidden lg), Verificar (link a `https://bfa.ar/sello` con ícono de escudo, hidden lg).
-Nota al pie: "Los hashes SHA-256 de estos registros pueden verificarse en BFA · Blockchain Federal Argentina".
-Total en demo: 75 registros.
+**Técnico:** `_fmt_fecha()` en `registro.py` convierte 'YYYY-MM-DD...' → 'dd/mm/aaaa'.
 
-**Pestaña "Eventos regulatorios"** — hitos regulatorios agrupados por ciclo. Acordeón Alpine.js con `x-collapse` (primer grupo abierto). Columnas: fecha, tipo de evento (variable `h.tipo_hito` en template — replace('_',' ') + capitalize), organismo (hidden md), expediente (hidden lg), lote (hidden lg), resultado (badge), hash 12 chars (hidden lg), verificar BFA (hidden lg). Contador de acordeón: "N evento/s". Estado vacío: "Sin eventos regulatorios registrados."
-Grupos en demo: 2 ciclos ("Canndico INTA — Ciclo Q3/Q4 2024" con 13 hitos, "Canndico INTA — Ciclo Q1/Q2 2025" con 2 hitos).
-Misma nota al pie sobre BFA.
+### GET `/registro-institucional/` — Registro Institucional
+**Estado:** implementado.
 
-**Técnico:** `_fmt_fecha()` en `registro.py` convierte 'YYYY-MM-DD...' → 'dd/mm/aaaa'. `por_ciclo` es un `dict` construido en Python (insertion-order, Python 3.7+) agrupando por `COALESCE(cc.nombre, 'Sin ciclo')`.
+Hitos institucionales reales de Canndico (2021–2025). 28 hitos con IDs fijos (`hit-AAAA-NNN`). Tabla `hito_regulatorio` filtrada a tipos institucionales: Convenio, Financiamiento, Solicitud, Autorización, Registro, Informe, Operativo, Logística, Laboratorio.
+
+**Pills de filtro (Alpine.js):** Todos / Regulatorio / Convenio / Financiamiento / Operativo / Laboratorio. Regulatorio agrupa: Solicitud, Autorización, Registro, Informe. Operativo agrupa: Operativo, Logística.
+
+**Acordeón por año** (Alpine.js x-collapse): años en orden descendente (2025 → 2021), primero abierto. Columnas: FECHA | CATEGORÍA (badge coloreado) | ORGANISMOS (hidden md) | EXPEDIENTE (hidden lg) | DESCRIPCIÓN | HASH 12 chars (hidden lg) | VERIFICAR BFA (hidden lg).
+
+**Badges por categoría:** Regulatorio (Solicitud/Autorización/Registro/Informe) → verde | Convenio → azul | Financiamiento → amber | Operativo/Logística → gris | Laboratorio → violeta.
+
+**Nota BFA** al pie de página. `_fmt_fecha()` reutilizada del módulo registro.py.
+
+**Datos en demo:** 28 hitos 2021–2025. Hitos con lote vinculado: hit-2024-002, hit-2024-009 (lc-n01-c1qcbd-001); hit-2025-005, hit-2025-007 (lc-n02-aromito-001).
 
 ### GET `/trazabilidad/semillas/{id}` — Detalle de lote de semilla
 **Estado:** implementado.
@@ -637,17 +652,18 @@ Colores de gráfico: `#4ade80` (Lote A — Pampa CBD), `#60a5fa` (Lote A — Nor
 ### GET `/ambiente/` — Dashboard ambiental
 **Estado:** implementado.
 
-Zona fija: `Sala B — Floración` (única zona con datos en el demo, 400 lecturas, 100 por métrica).
+Zona fija: `Invernadero 2 — Floración` (zona con lecturas en el demo, 603 lecturas). Métricas disponibles: `temperatura_c`, `hr_pct`, `co2_ppm` (201 lecturas c/u). `vpd_kpa` no tiene datos en esta zona.
 
 Cuatro secciones:
 
-- **Tarjetas de última lectura:** 4 cards (Temperatura, Humedad Relativa, VPD, CO₂). VPD: borde/color amarillo si está fuera del rango óptimo 0.8–1.4 kPa. CO₂: amarillo si > 1500 ppm.
-- **Gráfico Temperatura + HR:** líneas, eje Y doble — temperatura en °C a la izquierda (`#f87171`), HR% a la derecha (`#60a5fa`). `interaction: {mode: 'index'}` para tooltip cruzado.
-- **Gráfico VPD:** líneas con dos datasets de referencia punteados (`borderDash: [6,4]`) — mínimo óptimo en amarillo (0.8 kPa) y máximo en naranja (1.4 kPa). Sin plugin annotation.
-- **Gráfico CO₂:** línea con fill (`#a78bfa`).
+- **Tarjetas de última lectura:** 4 cards (Temperatura, Humedad Relativa, VPD, CO₂). VPD: si no hay datos → muestra "Sin datos" en `text-gray-500`, borde gris (sin alerta). Si hay datos: borde/color amarillo solo si está fuera del rango óptimo 0.8–1.4 kPa. CO₂: amarillo si > 1500 ppm.
+- **Tres gráficos en grid responsive** `grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6`: Temp+HR | CO₂ | VPD (en ese orden).
+  - Temp+HR: líneas, eje Y doble — temperatura `#f87171` (izq.), HR% `#60a5fa` (der.). `interaction: {mode: 'index'}`.
+  - CO₂: línea con fill (`#a78bfa`).
+  - VPD: si hay datos → líneas con dos datasets de referencia punteados (mín 0.8 kPa amarillo, máx 1.4 kPa naranja). Si no hay datos → texto "Sin datos disponibles" centrado en `h-64`, sin canvas.
 - **Tabla de dispositivos:** modelo, tipo, número de serie, fecha de calibración. Columnas extra ocultas en móvil.
 
-**Técnico:** timestamps formateados a `'YYYY-MM-DD HH:MM'` en Python antes de serializar. Labels del eje X compartidos (temperatura sincronizada con las otras métricas). Todos los gráficos: `responsive: true`, `maintainAspectRatio: false`, canvas `h-64 relative`. **Layout:** Temp+HR y CO₂ en `grid grid-cols-1 lg:grid-cols-2 gap-6`; VPD a ancho completo con `max-w-2xl mx-auto`.
+**Técnico:** `vpd_sin_datos` (bool) calculado en `ambiente.py` y pasado al template. El gráfico VPD solo se inicializa en JS si `not vpd_sin_datos`. Timestamps formateados a `'YYYY-MM-DD HH:MM'` en Python. Labels del eje X compartidos. Canvas `h-64 relative`, `maintainAspectRatio: false`.
 
 ---
 
@@ -705,32 +721,37 @@ Las filas de tabla con destino de detalle usan `onclick` en el `<tr>`. No hay co
 
 ## Datos del demo (resumen)
 
-| Entidad | Total | BioSeed | Canndico SRL | Kannapedia |
-|---|---|---|---|---|
-| Organizaciones | 3 | 1 | 1 | 1 |
-| Sitios | 3 | 1 (indoor) | 1 (outdoor) | 1 (outdoor) |
-| Zonas | 17 | 11 | 6 | 0 |
-| Cultivares | 8 | 2 | 4 | 2 |
-| Quimiotipos | 10 | — | — | — |
-| Aliases | 12 | — | — | — |
-| Fuentes de propagación | 7 | 2 | 4 | 1 |
-| Plantas | 80 | 24 (10 activas) | 56 (24 activas) | 0 |
-| Ciclos de cultivo | 4 | 2 | 2 | 0 |
-| Lotes de cultivo | 12 | 4 (2 cosechados) | 8 (4 cosechados) | 0 |
-| Lotes de cosecha | 6 | 2 | 4 | 0 |
-| Muestras | 17 | 11 | 6 | 0 |
-| Resultados de laboratorio | 10 | 4 | 6 | 0 |
-| Ítems de resultado (analitos) | 89 | — | — | — |
-| Dispositivos sensor | 3 | 2 | 1 | 0 |
-| Lecturas ambientales | 850 | 400 (Sala B) | 450 (Campo Norte) | 0 |
-| Eventos de tratamiento | 35 | — | — | — |
-| Usuarios | 5 | — | — | — |
+| Entidad | Total | Canndico SRL | CEIS / NISOR |
+|---|---|---|---|
+| Organizaciones | 3 | 1 | 2 (CEIS + NISOR) |
+| Sitios | 2 | 1 (INTA Oliveros) | 1 (Laguna Paiva, NISOR) |
+| Zonas | 7 | 7 (Inv1, Inv2 + sectores, Exterior) | 0 |
+| Cultivares | 5 | 5 (C1-QCBD, Aromito, Jagg Kush, Deep Mandarine, Original Amnesia) | — |
+| Quimiotipos | 5 | 5 | — |
+| Aliases | 6 | 6 | — |
+| Fuentes de propagación | 5 | 5 | — |
+| Plantas | 75 | 75 (todas cosechadas) | 0 |
+| Ciclos de cultivo | 3 | 3 (N-01, EX-01, N-02) | 0 |
+| Lotes de cultivo | 5 | 5 | 0 |
+| Lotes de cosecha | 5 | 5 | 0 |
+| Muestras (flor, HPLC-UV) | 5 | 5 | 0 |
+| Resultados de laboratorio | 5 | 5 (todos validados) | 0 |
+| Ítems de resultado (analitos) | 45 | 45 (9 por muestra: 4 canabin. + 5 terpenos) | — |
+| Hitos regulatorios | 4 | 4 (SENASA) | 0 |
+| Dispositivos sensor | 3 | 3 (SHT31, SCD40, Davis) | 0 |
+| Lecturas ambientales | 1.491 | 1.491 | 0 |
+| Eventos de tratamiento | 14 | 14 | 0 |
+| Usuarios | 2 | 2 (Fernando, Lucas) | — |
+| Lotes de semilla | 1 | 1 (Aromito, NISOR SRL) | — |
+| Movimientos de semilla | 2 | 2 (siembra + descarte) | — |
+| Eventos de germinación | 1 | 1 (N-02, 94.4%) | — |
 
-**Canndico SRL es la organización principal del demo.** Tiene los datos operativos más completos: 4 ciclos, 8 lotes, 56 plantas, 6 muestras todas analizadas, 89 analitos, 450 lecturas ambientales outdoor en la zona "Campo Norte" (métricas: temperatura_c, hr_pct, vpd_kpa — sin co2_ppm).
+**Canndico SRL es la única organización con datos operacionales en esta DB.**
+Ciclos reales: N-01 (C1-QCBD invernadero, 505 plantas, 2024), EX-01 (exterior mixto, 40+40 plantas, 2024-2025), N-02 (Aromito + C1-QCBD invernadero, 472+28 plantas, 2025).
 
-**Zona ambiental de Canndico:** `Campo Norte` — outdoor, lecturas desde 2024-10-01 hasta 2024-11-19, intervalo ~2h. Sin CO₂ (sensor no instalado en campo).
+**Zona ambiental de invernadero:** `Invernadero 2 — Floración` (ZONA_INV2) — SHT31-D (temp+HR) + SCD40 (CO₂). 1 lectura cada 48 h. Cubre N-01 (2024-02-02 a 2024-12-18) y N-02 (2025-03-15 a 2025-06-05).
 
-**Zona ambiental de BioSeed:** `Sala B — Floración` — indoor, 4 métricas (temperatura_c, hr_pct, vpd_kpa, co2_ppm), 400 lecturas.
+**Zona ambiental exterior:** `Predio Exterior` (ZONA_EXTERIOR) — Davis Vantage Pro 2 (temp+HR). 1 lectura cada 6 h. Solo durante EX-01 (2024-10-01 a 2025-01-20).
 
 ---
 

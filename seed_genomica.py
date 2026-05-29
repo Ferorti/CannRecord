@@ -1,9 +1,6 @@
 """
 Script de seed: datos genómicos del informe SAR1053 (Canndico BioData Analytics).
-Requiere que ya se hayan corrido seed_data.py, migrar_datos_reales.py y seed_canndico.py.
-
-Vincula el análisis a la planta CAN-C1-A-001 (C1-QCBD, INTA Oliveros) como
-aproximación — el análisis original es de 2022, esta planta es de 2024.
+Requiere que ya se hayan corrido migrar_datos_reales.py y seed_canndico.py.
 
 Uso:
     python seed_genomica.py
@@ -11,14 +8,16 @@ Uso:
 """
 
 import sqlite3
-import uuid
 import sys
 
-DB_PATH = sys.argv[1] if len(sys.argv) > 1 else "../cannabis_demo.db"
+from migrar_datos_reales import CV_C1QCBD, ORG_CANNDICO, SITIO_INTA
+
+DB_PATH     = sys.argv[1] if len(sys.argv) > 1 else "cannabis_demo.db"
 SCHEMA_PATH = sys.argv[2] if len(sys.argv) > 2 else "schema_genomico.sql"
 
-def uid():
-    return str(uuid.uuid4())
+# IDs fijos — permiten INSERT OR IGNORE idempotente
+MUESTRA_ID = "muestra-sar1053-gen-001"
+AG_ID      = "analisis-sar1053-001"
 
 conn = sqlite3.connect(DB_PATH)
 conn.execute("PRAGMA foreign_keys = ON")
@@ -31,72 +30,52 @@ with open(SCHEMA_PATH) as f:
     conn.executescript(f.read())
 print("Schema genómico aplicado.")
 
-# ── Obtener muestra de referencia ─────────────────────────────────────────────
-# Usar la muestra de hoja GEN-PCBD-001 que ya existe y está vinculada a
-# una planta de C1-QCBD. Si no existe, buscar cualquier muestra de C1-QCBD.
+# ── Verificar prereqs ─────────────────────────────────────────────────────────
 
-muestra = cur.execute("""
-    SELECT m.id, m.codigo_laboratorio, p.codigo_tag
-    FROM muestra m
-    JOIN planta p ON p.id = m.planta_id
+planta = cur.execute("""
+    SELECT p.id FROM planta p
     JOIN fuente_propagacion fp ON fp.id = p.fuente_propagacion_id
-    JOIN cultivar c ON c.id = fp.cultivar_id
-    WHERE c.nombre_canonico = 'C1-QCBD'
-    AND p.codigo_tag = 'CAN-C1-A-001'
+    JOIN zona z ON z.id = p.zona_id
+    WHERE fp.cultivar_id = ? AND z.sitio_id = ?
     LIMIT 1
-""").fetchone()
+""", (CV_C1QCBD, SITIO_INTA)).fetchone()
 
-if not muestra:
-    # Fallback: cualquier muestra de C1-QCBD
-    muestra = cur.execute("""
-        SELECT m.id, m.codigo_laboratorio, p.codigo_tag
-        FROM muestra m
-        JOIN planta p ON p.id = m.planta_id
-        JOIN fuente_propagacion fp ON fp.id = p.fuente_propagacion_id
-        JOIN cultivar c ON c.id = fp.cultivar_id
-        WHERE c.nombre_canonico = 'C1-QCBD'
-        LIMIT 1
-    """).fetchone()
+if not planta:
+    raise RuntimeError(
+        f"No se encontró planta de cultivar {CV_C1QCBD} en sitio {SITIO_INTA}. "
+        "Ejecutar migrar_datos_reales.py y seed_canndico.py primero."
+    )
 
-if not muestra:
-    # Crear muestra nueva para CAN-C1-A-001
-    planta = cur.execute("""
-        SELECT p.id FROM planta p
-        JOIN fuente_propagacion fp ON fp.id = p.fuente_propagacion_id
-        JOIN cultivar c ON c.id = fp.cultivar_id
-        WHERE c.nombre_canonico = 'C1-QCBD'
-        AND p.codigo_tag = 'CAN-C1-A-001'
-    """).fetchone()
+u_tecnico = cur.execute(
+    "SELECT id FROM usuario WHERE email = 'campo@canndico.net'"
+).fetchone()
 
-    u_tecnico = cur.execute(
-        "SELECT id FROM usuario WHERE email = 'lab@bioseed.ar'"
-    ).fetchone()["id"]
+if not u_tecnico:
+    raise RuntimeError("Usuario 'campo@canndico.net' no encontrado. Ejecutar migrar_datos_reales.py primero.")
 
-    muestra_id = uid()
-    cur.execute("""
-        INSERT INTO muestra (id, planta_id, tipo_tejido, fecha_recoleccion,
-            usuario_recolector_id, codigo_laboratorio, estado)
-        VALUES (?, ?, 'hoja', '2024-10-20', ?, 'SAR1053-GEN', 'analizada')
-    """, (muestra_id, planta["id"], u_tecnico))
-    muestra_id_final = muestra_id
-    print(f"Muestra creada: SAR1053-GEN → planta CAN-C1-A-001")
-else:
-    muestra_id_final = muestra["id"]
-    print(f"Usando muestra existente: {muestra['codigo_laboratorio']} → planta {muestra['codigo_tag']}")
+# ── Muestra de hoja específica para WGS ──────────────────────────────────────
+
+cur.execute("""
+    INSERT OR IGNORE INTO muestra
+        (id, planta_id, tipo_tejido, fecha_recoleccion,
+         usuario_recolector_id, codigo_laboratorio, estado, notas)
+    VALUES (?, ?, 'hoja', '2024-02-01', ?, 'SAR1053-GEN', 'analizada',
+            'Muestra de hoja para WGS. Lote N-01, feb 2024.')
+""", (MUESTRA_ID, planta["id"], u_tecnico["id"]))
+print(f"Muestra SAR1053-GEN: {'creada' if cur.rowcount else 'ya existía'}")
 
 # ── 1. Análisis genómico principal ────────────────────────────────────────────
 
-ag_id = uid()
 cur.execute("""
-    INSERT INTO analisis_genomico (
+    INSERT OR IGNORE INTO analisis_genomico (
         id, muestra_id, genoma_referencia, secuenciador, tipo_analisis,
         fecha_analisis, bases_secuenciadas, cobertura_promedio, cobertura_mediana,
         genes_analizados, genes_sin_cobertura, genes_cobertura_baja,
         contenido_gc_pct, notas
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """, (
-    ag_id,
-    muestra_id_final,
+    AG_ID,
+    MUESTRA_ID,
     "Jamaican Lion Mother GCA_012923435.1",
     "Illumina MiSeq",
     "wgs",
@@ -108,17 +87,18 @@ cur.execute("""
     143,            # genes sin cobertura
     333,            # genes cobertura < 1x
     38.0,
-    "Análisis WGS muestra SAR1053 (C1-QCBD, INTA Oliveros). "
+    f"Análisis WGS muestra SAR1053 (C1-QCBD, INTA Oliveros). "
+    f"Organización: {ORG_CANNDICO}. "
     "Referencia: Canndico BioData Analytics, febrero 2023."
 ))
 
 # ── 2. Determinación de sexo ──────────────────────────────────────────────────
 
 cur.execute("""
-    INSERT INTO resultado_sexo (id, analisis_id, y_ratio, sexo_inferido, notas)
+    INSERT OR IGNORE INTO resultado_sexo (id, analisis_id, y_ratio, sexo_inferido, notas)
     VALUES (?, ?, ?, ?, ?)
 """, (
-    uid(), ag_id,
+    "rsexo-sar1053-001", AG_ID,
     0.022,          # Y-Ratio del informe
     "femenino",
     "Y-Ratio 0.022 compatible con distribución femenina. "
@@ -128,11 +108,11 @@ cur.execute("""
 # ── 3. Quimiotipo inferido ────────────────────────────────────────────────────
 
 cur.execute("""
-    INSERT INTO resultado_quimiotipo_genomico
+    INSERT OR IGNORE INTO resultado_quimiotipo_genomico
         (id, analisis_id, quimiotipo_inferido, metodo, notas)
     VALUES (?, ?, ?, ?, ?)
 """, (
-    uid(), ag_id,
+    "rqt-sar1053-001", AG_ID,
     "tipo_iii",
     "cobertura_alelos_sintetasa",
     "CBDAS y CBCAS con cobertura significativa — genes presentes y funcionales. "
@@ -143,13 +123,13 @@ cur.execute("""
 # ── 4. Diversidad genómica ────────────────────────────────────────────────────
 
 cur.execute("""
-    INSERT INTO resultado_diversidad (
+    INSERT OR IGNORE INTO resultado_diversidad (
         id, analisis_id, heterocigosidad_pct, total_variantes,
         variantes_codificantes, variantes_unicas_pct,
         variantes_sinonimas_pct, variantes_missense_pct, notas
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 """, (
-    uid(), ag_id,
+    "rdiv-sar1053-001", AG_ID,
     17.8,           # heterocigosidad
     9908382,        # 9.908.382 variantes totales
     324703,         # 324.703 en regiones codificantes
@@ -193,13 +173,13 @@ genes_cobertura = [
     ("OAC-1",    "EFW9900019680",  "contig931",  117798,  118551,  "-", 20.3, 1),
 ]
 
-for nombre, gen_id, contig, inicio, fin, strand, cob, presente in genes_cobertura:
+for i, (nombre, gen_id, contig, inicio, fin, strand, cob, presente) in enumerate(genes_cobertura):
     cur.execute("""
-        INSERT INTO cobertura_gen (
+        INSERT OR IGNORE INTO cobertura_gen (
             id, analisis_id, nombre_gen, gen_id, contig,
             posicion_inicio, posicion_fin, strand, cobertura_promedio, presente
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (uid(), ag_id, nombre, gen_id, contig, inicio, fin, strand, cob, presente))
+    """, (f"cob-sar1053-{i:03d}", AG_ID, nombre, gen_id, contig, inicio, fin, strand, cob, presente))
 
 # ── 6. Variantes en genes de interés ─────────────────────────────────────────
 # Fuente: Tabla 1 del informe SAR1053
@@ -233,22 +213,22 @@ variantes = [
     ("AAE1-3",  "EFW9900021616", "contig976", 1083220, "c.634G>C",          "p.Gly212Arg",  "missense",         "moderado"),
 ]
 
-for nombre, gen_id, contig, pos, cnuc, cprot, tipo, impacto in variantes:
+for i, (nombre, gen_id, contig, pos, cnuc, cprot, tipo, impacto) in enumerate(variantes):
     cur.execute("""
-        INSERT INTO variante_gen_interes (
+        INSERT OR IGNORE INTO variante_gen_interes (
             id, analisis_id, nombre_gen, gen_id, contig, posicion,
             cambio_nucleotido, cambio_proteina, tipo_variante, impacto
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (uid(), ag_id, nombre, gen_id, contig, pos, cnuc, cprot, tipo, impacto))
+    """, (f"var-sar1053-{i:03d}", AG_ID, nombre, gen_id, contig, pos, cnuc, cprot, tipo, impacto))
 
 # ── 7. Similitud genética ─────────────────────────────────────────────────────
 
 cur.execute("""
-    INSERT INTO resultado_similitud_genomica
+    INSERT OR IGNORE INTO resultado_similitud_genomica
         (id, analisis_id, variedad_referencia, metodo, nivel_similitud, notas)
     VALUES (?, ?, ?, ?, ?, ?)
 """, (
-    uid(), ag_id,
+    "rsim-sar1053-001", AG_ID,
     "BigE",
     "PCA + dendrograma distancias genéticas",
     "moderada",

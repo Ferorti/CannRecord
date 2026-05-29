@@ -49,6 +49,7 @@ CREATE TABLE sitio (
     direccion   TEXT,
     latitud     REAL,
     longitud    REAL,
+    notas	TEXT,
     creado_en   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

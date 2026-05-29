@@ -16,7 +16,7 @@ import sys
 import random
 from datetime import date, timedelta
 
-DB_PATH = sys.argv[1] if len(sys.argv) > 1 else "../cannabis_demo.db"
+DB_PATH = sys.argv[1] if len(sys.argv) > 1 else "cannabis_demo.db"
 SCHEMA_PATH = sys.argv[2] if len(sys.argv) > 2 else "schema_fenotipos_regulatorio.sql"
 
 random.seed(55)

@@ -20,7 +20,7 @@ import hashlib
 import json
 import sys
 
-DB_PATH = sys.argv[1] if len(sys.argv) > 1 else "../cannabis_demo.db"
+DB_PATH = sys.argv[1] if len(sys.argv) > 1 else "cannabis_demo.db"
 
 conn = sqlite3.connect(DB_PATH)
 conn.execute("PRAGMA foreign_keys = ON")

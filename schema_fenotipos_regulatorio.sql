@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS hito_regulatorio (
     ciclo_cultivo_id    TEXT REFERENCES ciclo_cultivo(id),
     lote_cultivo_id     TEXT REFERENCES lote_cultivo(id),
     tipo_hito           TEXT NOT NULL CHECK (tipo_hito IN (
+                            -- Tipos operativos originales
                             'registro_variedad',
                             'autorizacion_cultivo',
                             'inspeccion_establecimiento',
@@ -55,7 +56,17 @@ CREATE TABLE IF NOT EXISTS hito_regulatorio (
                             'resultado_analitico_thc',
                             'autorizacion_cosecha',
                             'disposicion_producto',
-                            'otro'
+                            'otro',
+                            -- Tipos institucionales (Registro Institucional)
+                            'Convenio',
+                            'Financiamiento',
+                            'Solicitud',
+                            'Autorización',
+                            'Registro',
+                            'Informe',
+                            'Operativo',
+                            'Logística',
+                            'Laboratorio'
                         )),
     fecha_hito          TEXT NOT NULL,           -- 'YYYY-MM-DD'
     organismo           TEXT,                    -- 'SENASA', 'INASE', 'ANMAT', etc.

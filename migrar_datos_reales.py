@@ -1,271 +1,366 @@
 """
-Script de migración: agrega datos reales de Canndico/INTA a la base existente.
-No modifica ni elimina datos fake de BioSeed.
+migrar_datos_reales.py — Entidades base de la plataforma Canndico.
+
+Primer script a ejecutar después de aplicar los schemas.
+Establece: organizaciones, sitios, zonas, variedades, quimiotipos,
+aliases, fuentes de propagación y usuarios. No toca datos operacionales.
 
 Uso:
     python migrar_datos_reales.py
-    python migrar_datos_reales.py /ruta/a/cannabis_demo.db
 """
 
-import sqlite3
 import json
-import uuid
-import sys
+import pathlib
+import sqlite3
 
-DB_PATH = sys.argv[1] if len(sys.argv) > 1 else "../cannabis_demo.db"
+DB_PATH = pathlib.Path(__file__).resolve().parent / "cannabis_demo.db"
 
-def uid():
-    return str(uuid.uuid4())
 
-def js(obj):
+# ── ORGANIZACIONES ─────────────────────────────────────────────────────────────
+
+ORG_CANNDICO = "org-canndico-001"
+ORG_CEIS     = "org-ceis-001"
+ORG_NISOR    = "org-nisor-001"
+
+
+# ── SITIOS ─────────────────────────────────────────────────────────────────────
+
+SITIO_INTA  = "sitio-inta-oliveros-001"
+SITIO_NISOR = "sitio-nisor-laguna-paiva-001"
+
+
+# ── ZONAS ──────────────────────────────────────────────────────────────────────
+
+ZONA_INV1     = "zona-inv1-001"
+ZONA_INV2     = "zona-inv2-001"
+ZONA_EXTERIOR = "zona-exterior-001"
+ZONA_INV1_SA  = "zona-inv1-sector-a-001"
+ZONA_INV1_SB  = "zona-inv1-sector-b-001"
+ZONA_INV2_SA  = "zona-inv2-sector-a-001"
+ZONA_INV2_SB  = "zona-inv2-sector-b-001"
+
+
+# ── VARIEDADES ─────────────────────────────────────────────────────────────────
+
+CV_C1QCBD  = "cv-c1qcbd-001"
+CV_AROMITO = "cv-aromito-001"
+CV_JAGGK   = "cv-jaggkush-001"
+CV_DEEPM   = "cv-deepmandarine-001"
+CV_ORIGAM  = "cv-origamnesia-001"
+
+
+# ── QUIMIOTIPOS ────────────────────────────────────────────────────────────────
+
+QT_C1QCBD  = "qt-c1qcbd-001"
+QT_AROMITO = "qt-aromito-001"
+QT_JAGGK   = "qt-jaggkush-001"
+QT_DEEPM   = "qt-deepmandarine-001"
+QT_ORIGAM  = "qt-origamnesia-001"
+
+
+# ── ALIASES ────────────────────────────────────────────────────────────────────
+
+AL_C1QCBD_MERCADO     = "al-c1qcbd-mercado-001"
+AL_C1QCBD_REGULATORIO = "al-c1qcbd-regulatorio-001"
+AL_AROMITO            = "al-aromito-mercado-001"
+AL_JAGGK              = "al-jaggkush-mercado-001"
+AL_DEEPM              = "al-deepmandarine-mercado-001"
+AL_ORIGAM             = "al-origamnesia-mercado-001"
+
+
+# ── FUENTES DE PROPAGACIÓN ─────────────────────────────────────────────────────
+
+FP_C1QCBD = "fp-c1qcbd-ceis-2024-001"
+FP_AROMITO = "fp-aromito-nisor-2025-001"
+FP_JAGGK   = "fp-jaggkush-ceis-2024-001"
+FP_DEEPM   = "fp-deepmandarine-ceis-2024-001"
+FP_ORIGAM  = "fp-origamnesia-ceis-2024-001"
+
+
+# ── USUARIOS ───────────────────────────────────────────────────────────────────
+
+USR_FERNANDO = "usr-fernando-orti-001"
+USR_LUCAS    = "usr-lucas-pereyra-001"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+
+
+def _js(obj):
     return json.dumps(obj, ensure_ascii=False)
 
-conn = sqlite3.connect(DB_PATH)
-conn.execute("PRAGMA foreign_keys = ON")
-cur = conn.cursor()
 
-# ── 1. Agregar columna extra a cultivar si no existe ──────────────────────────
+def main():
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("PRAGMA foreign_keys = ON")
+    cur = conn.cursor()
 
-try:
-    cur.execute("ALTER TABLE cultivar ADD COLUMN extra TEXT")
+    # Columna extra en cultivar — presente en nuevos schemas; se agrega si falta.
+    try:
+        cur.execute("ALTER TABLE cultivar ADD COLUMN extra TEXT")
+        conn.commit()
+    except sqlite3.OperationalError:
+        pass
+
+    # Columna notas en sitio — no está en schema.sql base; se agrega si falta.
+    try:
+        cur.execute("ALTER TABLE sitio ADD COLUMN notas TEXT")
+        conn.commit()
+    except sqlite3.OperationalError:
+        pass
+
+    # ── ORGANIZACIONES ─────────────────────────────────────────────────────────
+
+    cur.executemany(
+        "INSERT OR IGNORE INTO organizacion (id, nombre, pais, region, plan) VALUES (?,?,?,?,?)",
+        [
+            (ORG_CANNDICO, "Canndico SRL", "Argentina", "Santa Fe", "profesional"),
+            (ORG_CEIS,     "CEIS",         "Argentina", "Santa Fe", "demo"),
+            (ORG_NISOR,    "NISOR SRL",    "Argentina", "Santa Fe", "demo"),
+        ],
+    )
+
+    # ── SITIOS ─────────────────────────────────────────────────────────────────
+
+    cur.executemany(
+        """INSERT OR IGNORE INTO sitio
+           (id, org_id, nombre, tipo, direccion, latitud, longitud, notas)
+           VALUES (?,?,?,?,?,?,?,?)""",
+        [
+            (
+                SITIO_INTA, ORG_CANNDICO,
+                "EEA INTA Oliveros",
+                "outdoor",
+                "Ruta Nacional 11 km 353, Oliveros, Santa Fe",
+                -32.5619972, -60.8563279,
+                None,
+            ),
+            (
+                SITIO_NISOR, ORG_NISOR,
+                "Planta de Secado NISOR — Laguna Paiva",
+                "indoor",
+                "Laguna Paiva, Santa Fe",
+                None, None,
+                "Capacidad deshumidificación 200 L/día. Temp: 14.4–16.6°C. HR: 58–71%. Tiempo secado: 7–10 días.",
+            ),
+        ],
+    )
+
+    # ── ZONAS (todas bajo SITIO_INTA) ──────────────────────────────────────────
+    # Orden de inserción: raíces primero para que las FK de zona_padre_id sean válidas.
+
+    cur.executemany(
+        """INSERT OR IGNORE INTO zona
+           (id, sitio_id, zona_padre_id, nombre, nivel, area_m2, notas)
+           VALUES (?,?,?,?,?,?,?)""",
+        [
+            # Zonas raíz
+            (
+                ZONA_INV1, SITIO_INTA, None,
+                "Invernadero 1 — Vegetativo", "sala", 600.0,
+                "Luz artificial LED. Macetas 1.5L a 15L. Fase vegetativa.",
+            ),
+            (
+                ZONA_INV2, SITIO_INTA, None,
+                "Invernadero 2 — Floración", "sala", 600.0,
+                "Sistema blackout automatizado para inducción fotoperíodo. Fase floración.",
+            ),
+            (
+                ZONA_EXTERIOR, SITIO_INTA, None,
+                "Predio Exterior", "campo", 5000.0,
+                "0.5 ha autorizadas. Muro perimetral 2m + concertina.",
+            ),
+            # Sectores hijos de Invernadero 1
+            (ZONA_INV1_SA, SITIO_INTA, ZONA_INV1, "Sector A", "sector", None, None),
+            (ZONA_INV1_SB, SITIO_INTA, ZONA_INV1, "Sector B", "sector", None, None),
+            # Sectores hijos de Invernadero 2
+            (ZONA_INV2_SA, SITIO_INTA, ZONA_INV2, "Sector A", "sector", None, None),
+            (ZONA_INV2_SB, SITIO_INTA, ZONA_INV2, "Sector B", "sector", None, None),
+        ],
+    )
+
+    # ── VARIEDADES ─────────────────────────────────────────────────────────────
+    # Orden canónico: C1-QCBD → Aromito → Jagg Kush → Deep Mandarine → Original Amnesia
+
+    cur.executemany(
+        """INSERT OR IGNORE INTO cultivar
+           (id, org_id, nombre_canonico, nombre_criador, notas, extra)
+           VALUES (?,?,?,?,?,?)""",
+        [
+            (
+                CV_C1QCBD, ORG_CANNDICO,
+                "C1-QCBD", "Canndico SRL",
+                "Cepa rica en CBD, bajo THC. Alta tolerancia a climas templados. Variedad productiva principal.",
+                _js({
+                    "dominancia": "indica 80% sativa 20%",
+                    "floracion_dias": 63,
+                    "aroma": ["frutal", "floral", "terroso"],
+                    "uso_medicinal": ["dolor crónico", "epilepsia", "ansiedad"],
+                    "anotaciones": ["resistente a plagas", "resistente a altas temperaturas"],
+                }),
+            ),
+            (
+                CV_AROMITO, ORG_CANNDICO,
+                "Aromito", "NISOR SRL",
+                "Variedad adaptada al clima del litoral argentino. Alta tolerancia a temperaturas elevadas.",
+                _js({
+                    "dominancia": "indica 80% sativa 20%",
+                    "floracion_dias": 70,
+                    "aroma": ["jengibre", "cítrico", "notas de diesel"],
+                    "rendimiento": "600 gr/planta en exterior",
+                    "uso_medicinal": ["dolor crónico", "epilepsia", "ansiedad"],
+                    "anotaciones": ["resistente a plagas", "adaptada al litoral argentino"],
+                }),
+            ),
+            (
+                CV_JAGGK, ORG_CANNDICO,
+                "Jagg Kush", "Canndico SRL",
+                "Material vegetal para secuenciación genómica inicial. Sin cultivo productivo activo.",
+                _js({"uso": "genomica", "aroma": ["terroso", "especiado"]}),
+            ),
+            (
+                CV_DEEPM, ORG_CANNDICO,
+                "Deep Mandarine", "Canndico SRL",
+                "Material vegetal para secuenciación genómica inicial. Sin cultivo productivo activo.",
+                _js({"uso": "genomica", "aroma": ["cítrico", "frutal"]}),
+            ),
+            (
+                CV_ORIGAM, ORG_CANNDICO,
+                "Original Amnesia", "Canndico SRL",
+                "Material vegetal para secuenciación genómica inicial. Sin cultivo productivo activo.",
+                _js({"uso": "genomica", "aroma": ["cítrico", "especiado"]}),
+            ),
+        ],
+    )
+
+    # ── QUIMIOTIPOS ────────────────────────────────────────────────────────────
+
+    cur.executemany(
+        """INSERT OR IGNORE INTO quimiotipo_cultivar
+           (id, cultivar_id, quimiotipo, thc_pct_min, thc_pct_max, cbd_pct_min, cbd_pct_max)
+           VALUES (?,?,?,?,?,?,?)""",
+        [
+            (QT_C1QCBD,  CV_C1QCBD,  "tipo_iii",  0.1,  0.5,  10.0, 18.0),
+            (QT_AROMITO, CV_AROMITO, "tipo_iii",  0.1,  0.3,  10.0, 16.0),
+            (QT_JAGGK,   CV_JAGGK,  "tipo_i",   16.0, 20.0,   0.1,  0.5),
+            (QT_DEEPM,   CV_DEEPM,  "tipo_ii",   5.0, 10.0,  10.0, 16.0),
+            (QT_ORIGAM,  CV_ORIGAM, "tipo_i",   18.0, 24.0,   0.05, 0.3),
+        ],
+    )
+
+    # ── ALIASES ────────────────────────────────────────────────────────────────
+
+    cur.executemany(
+        "INSERT OR IGNORE INTO alias_cultivar (id, cultivar_id, alias, fuente) VALUES (?,?,?,?)",
+        [
+            (AL_C1QCBD_MERCADO,     CV_C1QCBD,  "Queen CBD",        "mercado"),
+            (AL_C1QCBD_REGULATORIO, CV_C1QCBD,  "C1-QCBD",          "regulatorio"),
+            (AL_AROMITO,            CV_AROMITO,  "Aromito",          "mercado"),
+            (AL_JAGGK,              CV_JAGGK,    "Jagg Kush",        "mercado"),
+            (AL_DEEPM,              CV_DEEPM,    "Deep Mandarine",   "mercado"),
+            (AL_ORIGAM,             CV_ORIGAM,   "Original Amnesia", "mercado"),
+        ],
+    )
+
+    # ── FUENTES DE PROPAGACIÓN ─────────────────────────────────────────────────
+
+    cur.executemany(
+        """INSERT OR IGNORE INTO fuente_propagacion
+           (id, cultivar_id, tipo, proveedor, fecha_adquisicion, codigo_lote, extra, notas)
+           VALUES (?,?,?,?,?,?,?,?)""",
+        [
+            (
+                FP_C1QCBD, CV_C1QCBD,
+                "lote_esqueje", "CEIS", "2024-02-02",
+                "ESQ-CEIS-C1QCBD-2024-01",
+                _js({
+                    "cantidad_plantines": 550,
+                    "supervivencia_traslado_pct": 66.5,
+                    "autorizacion_fecha": "2024-02-02",
+                    "contenedor_destino": "maceta_15L",
+                }),
+                None,
+            ),
+            (
+                FP_AROMITO, CV_AROMITO,
+                "lote_semilla", "NISOR SRL", "2025-01-15",
+                "SEM-NISOR-AROMITO-2025-01",
+                _js({
+                    "cantidad_semillas": 1000,
+                    "intercambio": "secuenciación + material seco C1-QCBD",
+                }),
+                None,
+            ),
+            (
+                FP_JAGGK, CV_JAGGK,
+                "lote_esqueje", "CEIS", "2024-02-02",
+                "ESQ-CEIS-JK-2024-01",
+                None,
+                "Esqueje único para secuenciación genómica inicial.",
+            ),
+            (
+                FP_DEEPM, CV_DEEPM,
+                "lote_esqueje", "CEIS", "2024-02-02",
+                "ESQ-CEIS-DM-2024-01",
+                None,
+                "Esqueje único para secuenciación genómica inicial.",
+            ),
+            (
+                FP_ORIGAM, CV_ORIGAM,
+                "lote_esqueje", "CEIS", "2024-02-02",
+                "ESQ-CEIS-OA-2024-01",
+                None,
+                "Esqueje único para secuenciación genómica inicial.",
+            ),
+        ],
+    )
+
+    # ── USUARIOS ───────────────────────────────────────────────────────────────
+
+    cur.executemany(
+        "INSERT OR IGNORE INTO usuario (id, email, nombre) VALUES (?,?,?)",
+        [
+            (USR_FERNANDO, "admin@canndico.net", "Fernando Orti"),
+            (USR_LUCAS,    "campo@canndico.net", "Lucas Pereyra"),
+        ],
+    )
+
+    # ── MEMBRESÍAS ─────────────────────────────────────────────────────────────
+    # rol CHECK en schema: 'admin', 'tecnico', 'operador_campo'
+
+    cur.executemany(
+        "INSERT OR IGNORE INTO membresia_organizacion (usuario_id, org_id, rol) VALUES (?,?,?)",
+        [
+            (USR_FERNANDO, ORG_CANNDICO, "admin"),
+            (USR_LUCAS,    ORG_CANNDICO, "operador_campo"),
+        ],
+    )
+
     conn.commit()
-    print("Columna 'extra' agregada a tabla cultivar.")
-except sqlite3.OperationalError:
-    print("Columna 'extra' ya existe — omitiendo.")
+    conn.close()
 
-# ── 2. Organizaciones ─────────────────────────────────────────────────────────
+    # ── RESUMEN ────────────────────────────────────────────────────────────────
 
-org_canndico = uid()
-org_kannapedia   = uid()
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    tablas = [
+        "organizacion",
+        "sitio",
+        "zona",
+        "cultivar",
+        "quimiotipo_cultivar",
+        "alias_cultivar",
+        "fuente_propagacion",
+        "usuario",
+        "membresia_organizacion",
+    ]
+    print("\nEntidades base cargadas:")
+    for tabla in tablas:
+        n = cur.execute(f"SELECT COUNT(*) FROM {tabla}").fetchone()[0]
+        print(f"  {tabla:<28} {n:>3} filas")
+    conn.close()
+    print()
 
-cur.execute("""
-    INSERT INTO organizacion (id, nombre, pais, region, plan)
-    VALUES (?, ?, ?, ?, ?)
-""", (org_canndico, "Canndico SRL", "Argentina", "Santa Fe", "profesional"))
 
-cur.execute("""
-    INSERT INTO organizacion (id, nombre, pais, region, plan)
-    VALUES (?, ?, ?, ?, ?)
-""", (org_kannapedia, "Kannapedia", "Argentina", "Buenos Aires", "profesional"))
-
-# ── 3. Sitios ─────────────────────────────────────────────────────────────────
-
-sitio_inta = uid()
-cur.execute("""
-    INSERT INTO sitio (id, org_id, nombre, tipo, direccion, latitud, longitud)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-""", (
-    sitio_inta, org_canndico,
-    "Estación Experimental Agropecuaria INTA Oliveros",
-    "outdoor",
-    "Ruta Nacional 11 km 353, Oliveros, Santa Fe",
-    -32.5619972, -60.8563279
-))
-
-sitio_pergamino = uid()
-cur.execute("""
-    INSERT INTO sitio (id, org_id, nombre, tipo, direccion, latitud, longitud)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-""", (
-    sitio_pergamino, org_kannapedia,
-    "Parque Industrial Independencia — Pergamino",
-    "outdoor",
-    "Ruta Provincial 32 km 18, Pergamino, Buenos Aires",
-    -33.9035195, -60.7035592
-))
-
-# ── 4. Variedades (tabla llamada cultivar en el schema actual) ────────────────
-
-variedades = [
-    {
-        "id": uid(),
-        "org_id": org_canndico,
-        "nombre_canonico": "C1-QCBD",
-        "nombre_criador": "Canndico SRL",
-        "notas": "Cepa rica en CBD con bajo contenido de THC. Alta tolerancia a climas templados.",
-        "extra": js({
-            "descripcion": "Queen CBD es una cepa rica en CBD, con un bajo contenido de THC, lo que la hace ideal para quienes buscan los beneficios terapéuticos del cannabis sin efectos psicoactivos significativos.",
-            "dominancia": "indica 80% sativa 20%",
-            "deriva": "Banana Split de DNA x Medical Seeds x Swiss Dream CBD",
-            "efecto": "relajante, cero efectos psicoactivos",
-            "aroma": ["Aromas frutales", "Florales", "Terrosos"],
-            "floracion_dias": 63,
-            "rendimiento": "Alto, especialmente en climas templados",
-            "usos_terapeuticos": ["Alivio del dolor", "Reducción de la ansiedad", "Propiedades antiinflamatorias"],
-            "uso_medicinal": ["Dolor crónico", "Epilepsia", "Ansiedad"],
-            "anotaciones": ["Resistente a plagas", "Resistente a altas temperaturas"],
-            "siembra": "Prefiere climas templados con luz solar directa, aunque puede adaptarse a climas más fríos.",
-            "recoleccion": "Florece en 8-10 semanas, recolectar cuando los tricomas estén lechosos."
-        }),
-        "quimiotipos": [
-            {"quimiotipo": "tipo_iii", "thc_pct_min": 0.1, "thc_pct_max": 0.5,
-             "cbd_pct_min": 10.0, "cbd_pct_max": 18.0, "notas": "Fenotipo dominante"}
-        ],
-        "aliases": [
-            {"alias": "Queen CBD", "fuente": "mercado"},
-            {"alias": "C1-QCBD",  "fuente": "regulatorio"}
-        ]
-    },
-    {
-        "id": uid(),
-        "org_id": org_canndico,
-        "nombre_canonico": "Deep Mandarine",
-        "nombre_criador": "Canndico SRL",
-        "notas": "CBD alto con perfil aromático cítrico. Requiere buena ventilación por su densidad.",
-        "extra": js({
-            "descripcion": "Deep Mandarine es una cepa rica en CBD con un perfil aromático cítrico, ideal para quienes buscan una experiencia terapéutica sin un 'subidón' fuerte.",
-            "dominancia": "indica predominante",
-            "efecto": "relajante, bienestar sin efectos psicoactivos intensos",
-            "aroma": ["Cítrico", "Frutal", "Fresco"],
-            "floracion_dias": 60,
-            "rendimiento": "670 gr/m2",
-            "usos_terapeuticos": ["Alivio del estrés", "Reducción de la ansiedad", "Relajación general"],
-            "uso_medicinal": ["Estrés", "Ansiedad", "Dolor"],
-            "anotaciones": ["Requiere buena ventilación", "Control de humedad"],
-            "siembra": "Crece bien en climas cálidos, requiere buena ventilación y control de humedad.",
-            "recoleccion": "Florece en 8-9 semanas, recolectar cuando los tricomas tengan un tinte ámbar."
-        }),
-        "quimiotipos": [
-            {"quimiotipo": "tipo_ii", "thc_pct_min": 5.0, "thc_pct_max": 10.0,
-             "cbd_pct_min": 10.0, "cbd_pct_max": 16.0, "notas": "CBD alto, THC moderado según fenotipo"}
-        ],
-        "aliases": [
-            {"alias": "Deep Mandarine", "fuente": "mercado"}
-        ]
-    },
-    {
-        "id": uid(),
-        "org_id": org_canndico,
-        "nombre_canonico": "Original Amnesia",
-        "nombre_criador": "Canndico SRL",
-        "notas": "Sativa de alto THC. Efectos energizantes y estimulantes. Muy alto rendimiento en interior.",
-        "extra": js({
-            "descripcion": "Original Amnesia es una cepa sativa con alto contenido de THC, conocida por sus efectos energizantes y estimulantes.",
-            "dominancia": "sativa predominante",
-            "efecto": "energizante, eufórico, estimulante mental",
-            "aroma": ["Cítrico", "Incienso", "Especiado"],
-            "floracion_dias": 70,
-            "rendimiento": "Muy alto en interiores con técnicas de entrenamiento",
-            "usos_terapeuticos": ["Energizante", "Euforia", "Estimulante mental"],
-            "uso_medicinal": ["Fatiga", "Depresión", "Estrés"],
-            "anotaciones": ["Responde bien a SCROG", "Prefiere climas cálidos"],
-            "siembra": "Prefiere climas cálidos y soleados, responde bien a técnicas de entrenamiento como SCROG.",
-            "recoleccion": "Florece en 9-10 semanas, recolectar cuando los tricomas estén completamente lechosos."
-        }),
-        "quimiotipos": [
-            {"quimiotipo": "tipo_i", "thc_pct_min": 18.0, "thc_pct_max": 24.0,
-             "cbd_pct_min": 0.05, "cbd_pct_max": 0.3, "notas": "THC alto, CBD bajo"}
-        ],
-        "aliases": [
-            {"alias": "Original Amnesia", "fuente": "mercado"}
-        ]
-    },
-    {
-        "id": uid(),
-        "org_id": org_canndico,
-        "nombre_canonico": "Purple Kush",
-        "nombre_criador": "Canndico SRL",
-        "notas": "Índica pura de alto THC. Efectos sedantes y relajantes profundos.",
-        "extra": js({
-            "descripcion": "Purple Kush es una cepa índica pura, conocida por su alto contenido de THC y sus efectos profundamente relajantes y sedantes.",
-            "dominancia": "indica pura",
-            "efecto": "relajación profunda, sedación, alivio del dolor",
-            "aroma": ["Dulce", "Terroso", "Frutal"],
-            "floracion_dias": 60,
-            "rendimiento": "Moderado, alta resistencia a plagas y enfermedades",
-            "usos_terapeuticos": ["Relajación profunda", "Sedación", "Alivio del dolor"],
-            "uso_medicinal": ["Insomnio", "Dolor crónico", "Estrés"],
-            "anotaciones": ["Altamente resistente a plagas", "Prefiere climas fríos y secos"],
-            "siembra": "Prefiere climas más fríos y secos, especialmente en exteriores.",
-            "recoleccion": "Florece en 8-9 semanas, recolectar cuando las flores adquieran un tono púrpura oscuro."
-        }),
-        "quimiotipos": [
-            {"quimiotipo": "tipo_i", "thc_pct_min": 18.0, "thc_pct_max": 22.0,
-             "cbd_pct_min": 0.05, "cbd_pct_max": 0.5, "notas": "THC alto, CBD bajo"}
-        ],
-        "aliases": [
-            {"alias": "Purple Kush", "fuente": "mercado"}
-        ]
-    },
-    {
-        "id": uid(),
-        "org_id": org_kannapedia,
-        "nombre_canonico": "Aromito",
-        "nombre_criador": "Kannapedia",
-        "notas": "Variedad adaptada al clima del litoral argentino. Alta tolerancia a temperaturas elevadas.",
-        "extra": js({
-            "descripcion": "Alto contenido de CBD con una estructura fuerte y un gran desarrollo de terpenos, otorgándole un gusto cítrico con notas sabor a mandarina.",
-            "dominancia": "indica 80% sativa 20%",
-            "deriva": "Banana Split de DNA x Medical Seeds x Swiss Dream CBD",
-            "efecto": "relajante, cero efectos psicoactivos",
-            "aroma": ["Jengibre", "Cítrico con notas de diesel"],
-            "floracion_dias": 70,
-            "rendimiento": "600 gr/planta en exterior",
-            "usos_terapeuticos": ["Alivio del dolor", "Reducción de la ansiedad", "Propiedades antiinflamatorias"],
-            "uso_medicinal": ["Dolor crónico", "Epilepsia", "Ansiedad"],
-            "anotaciones": ["Resistente a plagas", "Resistente a altas temperaturas", "Adaptada al clima del litoral"],
-            "siembra": "Prefiere climas templados con luz solar directa, aunque puede adaptarse a climas más fríos.",
-            "recoleccion": "Florece en 8-10 semanas, recolectar cuando los tricomas estén lechosos."
-        }),
-        "quimiotipos": [
-            {"quimiotipo": "tipo_iii", "thc_pct_min": 0.1, "thc_pct_max": 0.3,
-             "cbd_pct_min": 10.0, "cbd_pct_max": 16.0, "notas": "CBD alto, THC bajo. Uso medicinal."}
-        ],
-        "aliases": [
-            {"alias": "Aromito", "fuente": "mercado"}
-        ]
-    },
-    {
-        "id": uid(),
-        "org_id": org_canndico,
-        "nombre_canonico": "Jagg Kush",
-        "nombre_criador": "Kannapedia",  # criador original, cultivada por Canndico
-        "notas": "Índica de rendimiento medio, olor característico.",
-        "extra": js({
-            "descripcion": "Cepa índica de rendimiento medio con olor característico.",
-            "aroma": ["Terroso", "Especiado"],
-            "rendimiento": "380 gr/m2",
-            "usos_terapeuticos": ["Relajación", "Alivio del dolor"],
-        }),
-        "quimiotipos": [
-            {"quimiotipo": "tipo_i", "thc_pct_min": 16.0, "thc_pct_max": 20.0,
-             "cbd_pct_min": 0.1, "cbd_pct_max": 0.5, "notas": "THC moderado-alto"}
-        ],
-        "aliases": [
-            {"alias": "Jagg Kush", "fuente": "mercado"}
-        ]
-    },
-]
-
-# ── 5. Insertar variedades, quimiotipos y aliases ─────────────────────────────
-
-for v in variedades:
-    cur.execute("""
-        INSERT INTO cultivar (id, org_id, nombre_canonico, nombre_criador, notas, extra)
-        VALUES (?, ?, ?, ?, ?, ?)
-    """, (v["id"], v["org_id"], v["nombre_canonico"], v["nombre_criador"], v["notas"], v["extra"]))
-
-    for q in v["quimiotipos"]:
-        cur.execute("""
-            INSERT INTO quimiotipo_cultivar
-                (id, cultivar_id, quimiotipo, thc_pct_min, thc_pct_max, cbd_pct_min, cbd_pct_max, notas)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """, (uid(), v["id"], q["quimiotipo"], q["thc_pct_min"], q["thc_pct_max"],
-              q["cbd_pct_min"], q["cbd_pct_max"], q.get("notas")))
-
-    for a in v["aliases"]:
-        cur.execute("""
-            INSERT INTO alias_cultivar (id, cultivar_id, alias, fuente)
-            VALUES (?, ?, ?, ?)
-        """, (uid(), v["id"], a["alias"], a["fuente"]))
-
-conn.commit()
-
-# ── Resumen ───────────────────────────────────────────────────────────────────
-
-print("\nMigración completada.\n")
-for tabla in ["organizacion", "sitio", "cultivar", "quimiotipo_cultivar", "alias_cultivar"]:
-    count = cur.execute(f"SELECT COUNT(*) FROM {tabla}").fetchone()[0]
-    print(f"  {tabla:<30} {count:>4} filas totales")
-
-conn.close()
+if __name__ == "__main__":
+    main()
